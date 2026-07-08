@@ -2,40 +2,43 @@
 
 import time
 import uuid
+from functools import lru_cache
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.db.base import get_async_session
 from app.schemas.chat import ChatRequest, ChatResponse
-from app.services.eav_reader import EAVReader
-from app.services.nlp_parser import NLPParser
-from app.services.query_executor import QueryExecutor
-from app.services.response_generator import ResponseGenerator
+from app.application.use_cases import ChatUseCase
+from app.infrastructure.llm.fallback_chain import build_fallback_chain
+from app.infrastructure.repositories.eav_repository import EAVRepository
+from app.application.query_executor import QueryExecutorService
 
 logger = get_logger(__name__)
 router = APIRouter()
 
-# Singleton service instances
-eav_reader    = EAVReader()
-nlp_parser    = NLPParser()
-query_executor = QueryExecutor()
-response_generator = ResponseGenerator()
+
+@lru_cache
+def get_chat_use_case() -> ChatUseCase:
+    """Dependency provider for ChatUseCase singleton."""
+    llm_provider = build_fallback_chain()
+    eav_repo = EAVRepository()
+    query_executor = QueryExecutorService()
+    return ChatUseCase(
+        llm_provider=llm_provider,
+        eav_repo=eav_repo,
+        query_executor=query_executor,
+    )
 
 
 @router.post("/chat", response_model=ChatResponse)
 async def handle_chat_question(
     chat_request: ChatRequest,
     session: AsyncSession = Depends(get_async_session),
+    chat_use_case: ChatUseCase = Depends(get_chat_use_case),
 ) -> ChatResponse:
     """
-    Accept a natural language banking question and return an answer.
-
-    Pipeline:
-    1. Get schema description from EAV
-    2. Parse question into predicate
-    3. Execute predicate against database
-    4. Generate natural language answer
+    Accept a natural language banking question and return an answer using ChatUseCase.
     """
     start_time = time.perf_counter()
     session_id = chat_request.session_id or str(uuid.uuid4())
@@ -46,36 +49,10 @@ async def handle_chat_question(
         session_id=session_id,
     )
 
-    # Step 1: Get schema
-    schema_description = await eav_reader.get_schema_description(session)
-    print("Schema description:", schema_description)  # Debugging output
-
-    # Step 2: Parse question into predicate
-    predicate = await nlp_parser.parse(
+    result = await chat_use_case.handle(
         question=chat_request.question,
-        schema_description=schema_description,
-    )
-
-    print("Parsed predicate:", predicate)  # Debugging output
-
-    if predicate is None:
-        processing_time_ms = (time.perf_counter() - start_time) * 1000
-        return ChatResponse(
-            answer="I'm sorry, I cannot answer that question from the available banking data.",
-            predicate_used=None,
-            query_result=None,
-            session_id=session_id,
-            processing_time_ms=round(processing_time_ms, 2),
-        )
-
-    # Step 3: Execute query
-    query_result = await query_executor.execute(predicate, session)
-
-    # Step 4: Generate answer
-    answer = await response_generator.generate(
-        question=chat_request.question,
-        query_result=query_result,
-        predicate=predicate,
+        session=session,
+        session_id=session_id,
     )
 
     processing_time_ms = (time.perf_counter() - start_time) * 1000
@@ -83,14 +60,64 @@ async def handle_chat_question(
     logger.info(
         "chat_request_completed",
         session_id=session_id,
-        rows_returned=query_result.row_count,
+        rows_returned=result.query_result.row_count if result.query_result else 0,
         processing_time_ms=round(processing_time_ms, 2),
     )
 
     return ChatResponse(
-        answer=answer,
-        predicate_used=predicate,
-        query_result=query_result,
+        answer=result.answer,
+        predicate_used=result.predicate_used,
+        query_result=result.query_result,
         session_id=session_id,
         processing_time_ms=round(processing_time_ms, 2),
     )
+
+
+@router.post("/chat/stream")
+async def handle_chat_question_stream(
+    chat_request: ChatRequest,
+    session: AsyncSession = Depends(get_async_session),
+    chat_use_case: ChatUseCase = Depends(get_chat_use_case),
+):
+    """
+    Stream the natural language answer token-by-token.
+    First yields metadata (predicate_used, query_result) as a JSON chunk,
+    followed by token updates.
+    """
+    import json
+    from fastapi.responses import StreamingResponse
+
+    session_id = chat_request.session_id or str(uuid.uuid4())
+
+    logger.info(
+        "chat_stream_request_received",
+        question_preview=chat_request.question[:80],
+        session_id=session_id,
+    )
+
+    predicate, query_result, token_generator = await chat_use_case.handle_stream(
+        question=chat_request.question,
+        session=session,
+        session_id=session_id,
+    )
+
+    async def sse_generator():
+        # 1. Yield metadata chunk first — use mode='json' so enums become their string values
+        metadata = {
+            "type": "metadata",
+            "session_id": session_id,
+            "predicate": predicate.model_dump(mode="json") if predicate else None,
+            "query_result": query_result.model_dump(mode="json") if query_result else None,
+        }
+        yield f"data: {json.dumps(metadata)}\n\n"
+
+        # 2. Yield token chunks
+        async for token in token_generator:
+            chunk = {
+                "type": "token",
+                "token": token,
+            }
+            yield f"data: {json.dumps(chunk)}\n\n"
+
+    return StreamingResponse(sse_generator(), media_type="text/event-stream")
+

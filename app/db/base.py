@@ -32,3 +32,5 @@ async def get_async_session() -> AsyncSession:
     """FastAPI dependency that provides an async database session."""
     async with async_session_factory() as session:
         yield session
+
+

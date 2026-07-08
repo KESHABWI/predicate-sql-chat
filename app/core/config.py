@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     # App
     app_name: str = "predicate-sql-chat"
     app_env: str = "development"
-    log_level: str = "INFO"
+    log_level: str = "INFO"  # Options: CRITICAL, ERROR, WARNING, INFO, DEBUG
 
     # Database
     database_url: str = "sqlite+aiosqlite:///./banking.db"
@@ -34,6 +34,19 @@ class Settings(BaseSettings):
 
     # Vector routing threshold
     vector_similarity_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+
+    # LLM provider fallback order.
+    # Comma-separated list of provider names. The FallbackChain will try them
+    # left-to-right, skipping any provider whose credentials are missing.
+    # Valid names: groq, gemini, ollama
+    # Example .env: LLM_FALLBACK_ORDER=groq,gemini,ollama
+    llm_fallback_order: list[str] = Field(
+        default=["groq", "gemini", "ollama"],
+    )
+
+    # Seconds to wait for an LLM provider response before treating it as
+    # unavailable and moving to the next provider in the chain.
+    llm_provider_timeout: float = Field(default=30.0, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

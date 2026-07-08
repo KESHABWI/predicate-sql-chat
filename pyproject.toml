@@ -21,4 +21,9 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.51",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.49.0",
+    "langgraph>=0.2.60",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "streamlit>=1.31.0",
+    "httpx>=0.27.0",
 ]

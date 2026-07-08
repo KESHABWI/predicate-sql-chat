@@ -52,3 +52,28 @@ def setup_logging() -> None:
 def get_logger(name: str) -> structlog.stdlib.BoundLogger:
     """Return a named structlog logger."""
     return structlog.get_logger(name)
+
+
+def bind_request_context(
+    session_id: str,
+    question_preview: str = "",
+) -> None:
+    """
+    Bind correlation identifiers to the structlog context-var store.
+
+    Call this at the API/workflow boundary so every subsequent log line
+    within the same async task automatically includes session_id and a
+    truncated question preview without callers having to pass them manually.
+
+    Pair with clear_request_context() in a finally block to avoid leaking
+    context between requests.
+    """
+    structlog.contextvars.bind_contextvars(
+        session_id=session_id,
+        question_preview=question_preview[:80] if question_preview else "",
+    )
+
+
+def clear_request_context() -> None:
+    """Clear all structlog context-var bindings for the current async task."""
+    structlog.contextvars.clear_contextvars()

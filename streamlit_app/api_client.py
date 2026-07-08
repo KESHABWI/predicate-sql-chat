@@ -1,0 +1,139 @@
+"""FastAPI backend API client for the Streamlit UI application."""
+
+import os
+import json
+from typing import Generator, Any, Dict, List
+import httpx
+
+# Load backend URL from environment, fallback to localhost:8000
+BACKEND_URL = os.getenv("BACKEND_API_URL", "http://localhost:8000/api/v1")
+
+
+class APIClientError(Exception):
+    """Base exception for backend API client operations."""
+
+
+class APIConnectionError(APIClientError):
+    """Raised when the backend API is unreachable or connection fails."""
+
+
+class APIResponseError(APIClientError):
+    """Raised when the API returns a non-2xx status code."""
+
+    def __init__(self, status_code: int, detail: str) -> None:
+        super().__init__(f"API Error [{status_code}]: {detail}")
+        self.status_code = status_code
+        self.detail = detail
+
+
+class APIClient:
+    """Consolidates all networking logic to communicate with the FastAPI backend."""
+
+    def __init__(self, base_url: str = BACKEND_URL) -> None:
+        self.base_url = base_url.rstrip("/")
+
+    def check_health(self) -> bool:
+        """Verify if the backend service is up and running."""
+        try:
+            # Short timeout for healthcheck
+            response = httpx.get(f"{self.base_url.replace('/api/v1', '')}/health", timeout=2.0)
+            return response.status_code == 200
+        except Exception:
+            return False
+
+    def list_sessions(self) -> List[Dict[str, Any]]:
+        """List all chat sessions."""
+        try:
+            response = httpx.get(f"{self.base_url}/chats", timeout=10.0)
+            if response.status_code != 200:
+                raise APIResponseError(response.status_code, response.text)
+            return response.json()
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to reach the server. Please check connection.") from exc
+
+    def create_session(self, session_id: str, title: str) -> Dict[str, Any]:
+        """Create a new chat session."""
+        try:
+            payload = {"session_id": session_id, "title": title}
+            response = httpx.post(f"{self.base_url}/chats", json=payload, timeout=10.0)
+            if response.status_code != 201:
+                raise APIResponseError(response.status_code, response.text)
+            return response.json()
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to reach the server.") from exc
+
+    def rename_session(self, session_id: str, title: str) -> None:
+        """Rename an existing chat session."""
+        try:
+            payload = {"title": title}
+            response = httpx.put(f"{self.base_url}/chats/{session_id}", json=payload, timeout=10.0)
+            if response.status_code != 204:
+                raise APIResponseError(response.status_code, response.text)
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to reach the server.") from exc
+
+    def delete_session(self, session_id: str) -> None:
+        """Delete a chat session."""
+        try:
+            response = httpx.delete(f"{self.base_url}/chats/{session_id}", timeout=10.0)
+            if response.status_code != 204:
+                raise APIResponseError(response.status_code, response.text)
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to reach the server.") from exc
+
+    def get_messages(self, session_id: str) -> List[Dict[str, Any]]:
+        """Fetch all messages for a session."""
+        try:
+            response = httpx.get(f"{self.base_url}/chats/{session_id}/messages", timeout=10.0)
+            if response.status_code != 200:
+                raise APIResponseError(response.status_code, response.text)
+            return response.json()
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to reach the server.") from exc
+
+    def get_schema(self) -> Dict[str, Any]:
+        """Fetch EAV database schema metadata."""
+        try:
+            response = httpx.get(f"{self.base_url}/schema", timeout=10.0)
+            if response.status_code != 200:
+                raise APIResponseError(response.status_code, response.text)
+            return response.json()
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to reach the server.") from exc
+
+    def stream_chat(
+        self,
+        session_id: str,
+        question: str,
+    ) -> Generator[Dict[str, Any], None, None]:
+        """
+        Send question to streaming endpoint and yield parsed Server-Sent Events.
+        
+        Yields chunk dictionaries:
+          - {"type": "metadata", "predicate": ..., "query_result": ...}
+          - {"type": "token", "token": "..."}
+        """
+        payload = {"question": question, "session_id": session_id}
+        
+        try:
+            # We use httpx.stream with a timeout of None to support long streaming sessions
+            with httpx.stream("POST", f"{self.base_url}/chat/stream", json=payload, timeout=None) as response:
+                if response.status_code != 200:
+                    # Read error response body
+                    response.read()
+                    raise APIResponseError(response.status_code, response.text)
+
+                for line in response.iter_lines():
+                    if not line:
+                        continue
+                    
+                    # SSE lines start with "data: "
+                    if line.startswith("data: "):
+                        try:
+                            data = json.loads(line[6:])
+                            yield data
+                        except (json.JSONDecodeError, ValueError) as exc:
+                            yield {"type": "error", "error": f"JSON decoding failed: {exc}"}
+                            
+        except httpx.RequestError as exc:
+            raise APIConnectionError("Unable to stream response from server.") from exc

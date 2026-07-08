@@ -1,0 +1,178 @@
+/* Custom Next.js / ChatGPT-class Aesthetics for Streamlit Chat App */
+
+/* Import Outfit or Inter Font */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+/* Apply font family to entire application */
+html, body, [class*="css"], .stApp {
+    font-family: 'Outfit', sans-serif !important;
+}
+
+/* Hide default Streamlit headers, menus, and footers */
+header {
+    visibility: hidden;
+    height: 0px !important;
+}
+
+#MainMenu {
+    visibility: hidden;
+}
+
+footer {
+    visibility: hidden;
+}
+
+div.stDeployButton {
+    display: none !important;
+}
+
+/* Page wrapper adjustments */
+.block-container {
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+    max-width: 1200px !important;
+}
+
+/* Custom layout scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Theme-friendly Background variables (automatically switches depending on light/dark mode) */
+:root {
+    --bg-user-bubble: #0f62fe;
+    --text-user-bubble: #ffffff;
+    --bg-bot-bubble: #f4f4f4;
+    --text-bot-bubble: #161616;
+    --border-color: #e0e0e0;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg-user-bubble: #393939;
+        --text-user-bubble: #f4f4f4;
+        --bg-bot-bubble: #262626;
+        --text-bot-bubble: #f4f4f4;
+        --border-color: #393939;
+    }
+}
+
+/* Custom chat bubble containers */
+.chat-message-container {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 1.5rem;
+    width: 100%;
+}
+
+.chat-bubble {
+    max-width: 75%;
+    padding: 0.95rem 1.25rem;
+    border-radius: 18px;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    margin-top: 0.25rem;
+}
+
+.chat-bubble.user {
+    align-self: flex-end;
+    background-color: var(--bg-user-bubble);
+    color: var(--text-user-bubble);
+    border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.assistant {
+    align-self: flex-start;
+    background-color: var(--bg-bot-bubble);
+    color: var(--text-bot-bubble);
+    border-bottom-left-radius: 4px;
+    border: 1px solid var(--border-color);
+}
+
+.chat-sender-name {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #8d8d8d;
+    margin-bottom: 0.15rem;
+    padding-left: 0.25rem;
+}
+
+.chat-sender-name.user {
+    align-self: flex-end;
+    padding-right: 0.25rem;
+    padding-left: 0;
+}
+
+/* DB Schema toggle indicator and chips */
+.example-chip {
+    display: inline-block;
+    padding: 0.4rem 0.8rem;
+    background: var(--bg-bot-bubble);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: var(--text-bot-bubble);
+    cursor: pointer;
+    margin-right: 0.5rem;
+    margin-bottom: 0.5rem;
+    transition: all 0.2s ease;
+}
+
+.example-chip:hover {
+    background: var(--bg-user-bubble);
+    color: var(--text-user-bubble);
+    border-color: var(--bg-user-bubble);
+    transform: translateY(-1px);
+}
+
+/* Sidebar Styling Overrides */
+[data-testid="stSidebar"] {
+    background-color: #161616 !important;
+    color: #f4f4f4 !important;
+    border-right: 1px solid #262626 !important;
+}
+
+[data-testid="stSidebar"] .stButton button {
+    background-color: #393939 !important;
+    color: #ffffff !important;
+    border: 1px solid #525252 !important;
+    border-radius: 8px !important;
+    width: 100% !important;
+}
+
+[data-testid="stSidebar"] .stButton button:hover {
+    background-color: #4d4d4d !important;
+    border-color: #6f6f6f !important;
+}
+
+/* Header indicator alignment */
+.header-dot {
+    height: 8px;
+    width: 8px;
+    background-color: #24a148;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+    box-shadow: 0 0 8px #24a148;
+}
+
+.header-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1.5rem;
+}
