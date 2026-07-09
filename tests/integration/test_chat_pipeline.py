@@ -93,14 +93,14 @@ async def test_chat_pipeline_query_database(test_session):
             FilterCondition(
                 field="belongs_to_customer",
                 operator=ComparisonOperator.EQ,
-                value="Sarah Mitchell"
+                value="Aarav Sharma"
             )
         ]
     )
-    llm_provider.response_to_return = "Sarah Mitchell has multiple accounts. Savings: $12,450.00, Checking: $3,200.00."
+    llm_provider.response_to_return = "Aarav Sharma has multiple accounts. Savings: $12,450.00, Checking: $3,200.00."
 
     result = await use_case.handle(
-        question="What is Sarah Mitchell's account balance?",
+        question="What is Aarav Sharma's account balance?",
         session=test_session,
         session_id="test-session-id",
     )
@@ -111,4 +111,4 @@ async def test_chat_pipeline_query_database(test_session):
     assert result.query_result is not None
     assert result.query_result.row_count == 2
     assert any(row["entity_name"] == "ACC-0001001" for row in result.query_result.rows)
-    assert result.answer == "Sarah Mitchell has multiple accounts. Savings: $12,450.00, Checking: $3,200.00."
+    assert result.answer == "Aarav Sharma has multiple accounts. Savings: $12,450.00, Checking: $3,200.00."

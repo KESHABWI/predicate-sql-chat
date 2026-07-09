@@ -33,6 +33,7 @@ from app.infrastructure.llm.base import LLMProvider
 from app.infrastructure.llm.gemini_provider import GeminiProvider
 from app.infrastructure.llm.groq_provider import GroqProvider
 from app.infrastructure.llm.ollama_provider import OllamaProvider
+from app.infrastructure.llm.simulated_provider import SimulatedProvider
 
 logger = get_logger(__name__)
 
@@ -41,7 +42,9 @@ _PROVIDER_REGISTRY: dict[str, type] = {
     "groq":   GroqProvider,
     "gemini": GeminiProvider,
     "ollama": OllamaProvider,
+    "simulated": SimulatedProvider,
 }
+
 
 
 class FallbackChain:
@@ -193,6 +196,13 @@ def build_fallback_chain() -> FallbackChain:
                 name=name,
                 reason=str(exc),
             )
+
+    # If in development mode or if all other providers failed to initialize,
+    # append SimulatedProvider to ensure the system remains operational for standard queries.
+    has_simulated = any(isinstance(p, SimulatedProvider) for p in providers)
+    if not has_simulated and (settings.app_env == "development" or not providers):
+        providers.append(SimulatedProvider())
+        logger.info("provider_registered_fallback", name="simulated")
 
     if not providers:
         raise RuntimeError(

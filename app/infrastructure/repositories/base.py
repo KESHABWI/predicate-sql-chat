@@ -63,13 +63,41 @@ class BaseEAVRepository(ABC):
         session: AsyncSession,
         entity: Entity,
     ) -> dict[str, Any]:
-        """Build a flat dict from an entity and all its EAV attribute values."""
+        """Build a flat dict from an entity and all its EAV attribute values.
+
+        Exposes entity fields and EAV relations under logical relational aliases
+        matching the column metadata so the LLM-generated predicate filters and
+        select_fields match perfectly.
+        """
         attr_values = await self._get_entity_attributes(session, entity)
-        return {
+        
+        row = {
+            "entity_id": str(entity.entity_id),
             "entity_name": entity.entity_name,
             "entity_type": entity.entity_type,
+            # Common display name aliases
+            "full_name": entity.entity_name,
+            "name": entity.entity_name,
             **attr_values,
         }
+        
+        # Add primary key and foreign key aliases based on entity type
+        if entity.entity_type == "customer":
+            row["customer_id"] = str(entity.entity_id)
+        elif entity.entity_type == "account":
+            row["account_id"] = str(entity.entity_id)
+            # Alias foreign key: belongs_to_customer -> customer_id
+            if "belongs_to_customer" in attr_values:
+                row["customer_id"] = attr_values["belongs_to_customer"]
+        elif entity.entity_type == "loan":
+            row["loan_id"] = str(entity.entity_id)
+            # Alias foreign key: belongs_to_account -> account_id
+            if "belongs_to_account" in attr_values:
+                row["account_id"] = attr_values["belongs_to_account"]
+                
+        return row
+
+
 
     def _apply_conditions(
         self,

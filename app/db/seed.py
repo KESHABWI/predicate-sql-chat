@@ -444,22 +444,22 @@ async def seed_database(session: AsyncSession) -> None:
          "None", "ACC-0004002"),
 
         # Niranjan Shrestha — personal loan (under review)
-        ("LN-0005001", "personal",    250000.00,  250000.00,  0.1400, "active",
+        ("LN-0005001", "personal",    250000.00,  250000.00,  0.1400,  "defaulted",
          7500.00,  36,  "2024-06-01", "2027-06-01", "2026-08-01",
          "None", "ACC-0005001"),
 
         # Dipak Gurung — hotel expansion (business loan)
-        ("LN-0007001", "business",   5000000.00, 4100000.00,  0.0950, "active",
+        ("LN-0007001", "business",   5000000.00, 4100000.00,  0.0950,  "active",
          95000.00, 84,  "2021-01-15", "2028-01-15", "2026-08-15",
          "Commercial property – Pokhara Lakeside", "ACC-0007002"),
 
         # Kamala Tamang — personal loan
-        ("LN-0008001", "personal",    300000.00,  180000.00,  0.1300, "active",
+        ("LN-0008001", "personal",    300000.00,  180000.00,  0.1300,  "overdue",
          9800.00,  36,  "2023-07-01", "2026-07-01", "2026-07-01",
          "None", "ACC-0008001"),
 
         # Emily Chen — mortgage (paid down significantly)
-        ("LN-0010001", "mortgage",  850000.00,  612000.00,  0.0625, "active",
+        ("LN-0010001", "mortgage",  850000.00,  612000.00,  0.0625,  "active",
          6200.00,  360, "2018-09-01", "2048-09-01", "2026-08-01",
          "Residential condo – Nob Hill, SF", "ACC-0010001"),
     ]
