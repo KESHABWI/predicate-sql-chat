@@ -23,20 +23,20 @@ class ComparisonOperator(str, enum.Enum):
     the infrastructure operator_dispatch tables handle execution.
     """
 
-    EQ      = "eq"       # equals
-    NEQ     = "neq"      # not equals
-    GT      = "gt"       # greater than
-    GTE     = "gte"      # greater than or equal
-    LT      = "lt"       # less than
-    LTE     = "lte"      # less than or equal
-    LIKE    = "like"     # text search (use % in value)
-    IN      = "in"       # match any value in list
+    EQ = "eq"  # equals
+    NEQ = "neq"  # not equals
+    GT = "gt"  # greater than
+    GTE = "gte"  # greater than or equal
+    LT = "lt"  # less than
+    LTE = "lte"  # less than or equal
+    LIKE = "like"  # text search (use % in value)
+    IN = "in"  # match any value in list
     BETWEEN = "between"  # range — value must be [low, high]
 
 
 class LogicalOperator(str, enum.Enum):
     AND = "and"
-    OR  = "or"
+    OR = "or"
 
 
 class FilterCondition(BaseModel):

@@ -2,13 +2,19 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from app.core.exceptions import ProviderUnavailableError
 from app.domain.predicates import PredicateExpression, QueryResult
-from app.infrastructure.llm.structured_output import PredicateExpressionStructured, FilterConditionStructured
+from app.infrastructure.llm.structured_output import (
+    PredicateExpressionStructured,
+    FilterConditionStructured,
+)
 
 # Ensure we mock the settings or environment keys before importing/instantiating
-with patch.dict("os.environ", {
-    "GROQ_API_KEY": "mock-groq-key",
-    "GEMINI_API_KEY": "mock-gemini-key",
-}):
+with patch.dict(
+    "os.environ",
+    {
+        "GROQ_API_KEY": "mock-groq-key",
+        "GEMINI_API_KEY": "mock-gemini-key",
+    },
+):
     from app.infrastructure.llm.groq_provider import GroqProvider
     from app.infrastructure.llm.gemini_provider import GeminiProvider
     from app.infrastructure.llm.ollama_provider import OllamaProvider
@@ -32,12 +38,14 @@ async def test_groq_provider_generate_predicate_success(mock_chat_groq):
         ],
         logical_operator="and",
         limit=20,
-        cannot_answer=False
+        cannot_answer=False,
     )
     mock_structured_chain.ainvoke.return_value = mock_output
 
     provider = GroqProvider()
-    predicate = await provider.generate_predicate("What accounts have balance > 1000?", "schema...")
+    predicate = await provider.generate_predicate(
+        "What accounts have balance > 1000?", "schema..."
+    )
 
     assert predicate is not None
     assert predicate.table == "accounts"
@@ -60,7 +68,7 @@ async def test_groq_provider_unavailable(mock_chat_groq):
     provider = GroqProvider()
     with pytest.raises(ProviderUnavailableError) as exc_info:
         await provider.generate_predicate("test question", "schema...")
-    
+
     assert "groq" in str(exc_info.value)
 
 
@@ -78,7 +86,7 @@ async def test_gemini_provider_generate_response_success(mock_chat_gemini):
     provider = GeminiProvider()
     result = QueryResult(rows=[{"balance": 1234.5}], row_count=1)
     predicate = PredicateExpression(table="accounts")
-    
+
     answer = await provider.generate_response("What is my balance?", predicate, result)
     assert answer == "Your savings account balance is $1,234.50."
 

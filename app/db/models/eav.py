@@ -3,8 +3,15 @@
 import uuid
 from datetime import datetime
 from sqlalchemy import (
-    String, Text, Numeric, Boolean, DateTime,
-    ForeignKey, Index, UniqueConstraint, func
+    String,
+    Text,
+    Numeric,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -28,6 +35,7 @@ class Entity(Base):
         entity_type=synonym      → "loan" maps to LoanProduct
         entity_type=intent       → check_balance, list_transactions
     """
+
     __tablename__ = "entities"
 
     entity_id: Mapped[uuid.UUID] = mapped_column(
@@ -36,16 +44,12 @@ class Entity(Base):
     )
     # Human readable name
     # e.g. "customers", "Sarah Mitchell", "InterestRate"
-    entity_name: Mapped[str] = mapped_column(
-        String(255), nullable=False, index=True
-    )
+    entity_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     # Category of entity — drives how the system interprets it
     # values: bank | branch | customer | account | loan |
     #         table | column | relationship | predicate |
     #         sql_template | synonym | intent | interest_rate
-    entity_type: Mapped[str] = mapped_column(
-        String(100), nullable=False, index=True
-    )
+    entity_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
@@ -58,15 +62,10 @@ class Entity(Base):
         cascade="all, delete-orphan",
     )
 
-    __table_args__ = (
-        Index("ix_entities_type_name", "entity_type", "entity_name"),
-    )
+    __table_args__ = (Index("ix_entities_type_name", "entity_type", "entity_name"),)
 
     def __repr__(self) -> str:
-        return (
-            f"<Entity type={self.entity_type} "
-            f"name={self.entity_name}>"
-        )
+        return f"<Entity type={self.entity_type} name={self.entity_name}>"
 
 
 class Attribute(Base):
@@ -83,6 +82,7 @@ class Attribute(Base):
         name="maps_to"         data_type="string"
         name="expression"      data_type="text"
     """
+
     __tablename__ = "attributes"
 
     attribute_id: Mapped[uuid.UUID] = mapped_column(
@@ -94,9 +94,7 @@ class Attribute(Base):
     )
     # Which column in entity_values stores this attribute
     # values: string | number | boolean | date | json | text
-    data_type: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )
+    data_type: Mapped[str] = mapped_column(String(50), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
@@ -110,10 +108,7 @@ class Attribute(Base):
     )
 
     def __repr__(self) -> str:
-        return (
-            f"<Attribute name={self.attribute_name} "
-            f"type={self.data_type}>"
-        )
+        return f"<Attribute name={self.attribute_name} type={self.data_type}>"
 
 
 class EntityValue(Base):
@@ -138,6 +133,7 @@ class EntityValue(Base):
         entity=accounts attribute=schema_name     string_value="public"
         entity=HomeLoan attribute=sql_template    text_value="SELECT ..."
     """
+
     __tablename__ = "entity_values"
 
     value_id: Mapped[uuid.UUID] = mapped_column(
@@ -156,24 +152,15 @@ class EntityValue(Base):
     )
 
     # Only one of these is populated per row
-    string_value: Mapped[str | None] = mapped_column(
-        String(1000), nullable=True
-    )
-    text_value: Mapped[str | None] = mapped_column(
-        Text, nullable=True
-    )
-    number_value: Mapped[float | None] = mapped_column(
-        Numeric(20, 6), nullable=True
-    )
-    boolean_value: Mapped[bool | None] = mapped_column(
-        Boolean, nullable=True
-    )
-    date_value: Mapped[datetime | None] = mapped_column(
-        DateTime, nullable=True
-    )
+    string_value: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    text_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    number_value: Mapped[float | None] = mapped_column(Numeric(20, 6), nullable=True)
+    boolean_value: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    date_value: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # For complex structured data (lists, nested objects)
     json_value: Mapped[str | None] = mapped_column(
-        Text, nullable=True
+        Text,
+        nullable=True,
         # Stored as JSON string — parse with json.loads()
     )
 
@@ -182,12 +169,8 @@ class EntityValue(Base):
     )
 
     # Relationships
-    entity: Mapped["Entity"] = relationship(
-        "Entity", back_populates="values"
-    )
-    attribute: Mapped["Attribute"] = relationship(
-        "Attribute", back_populates="values"
-    )
+    entity: Mapped["Entity"] = relationship("Entity", back_populates="values")
+    attribute: Mapped["Attribute"] = relationship("Attribute", back_populates="values")
 
     __table_args__ = (
         # One value per entity-attribute pair
@@ -215,8 +198,4 @@ class EntityValue(Base):
             or self.date_value
             or self.json_value
         )
-        return (
-            f"<EntityValue "
-            f"entity_id={self.entity_id} "
-            f"value={populated_value}>"
-        )
+        return f"<EntityValue entity_id={self.entity_id} value={populated_value}>"

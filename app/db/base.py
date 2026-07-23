@@ -13,6 +13,7 @@ settings = get_settings()
 
 class Base(DeclarativeBase):
     """Declarative base for all SQLAlchemy ORM models."""
+
     pass
 
 
@@ -32,5 +33,3 @@ async def get_async_session() -> AsyncSession:
     """FastAPI dependency that provides an async database session."""
     async with async_session_factory() as session:
         yield session
-
-

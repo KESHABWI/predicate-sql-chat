@@ -38,8 +38,7 @@ class EAVRepository(BaseEAVRepository):
         else:
             tables = await self.get_entities_by_type(session, "table")
             table_names = [
-                t["attributes"].get("table_name", t["entity_name"])
-                for t in tables
+                t["attributes"].get("table_name", t["entity_name"]) for t in tables
             ]
 
         lines: list[str] = []
@@ -49,7 +48,7 @@ class EAVRepository(BaseEAVRepository):
             if columns:
                 lines.append("  COLUMNS:")
                 for col in columns:
-                    col_name  = col.get("column_name", "unknown")
+                    col_name = col.get("column_name", "unknown")
                     data_type = col.get("data_type", "unknown")
                     flags = []
                     if col.get("is_primary_key"):
@@ -78,11 +77,13 @@ class EAVRepository(BaseEAVRepository):
         output = []
         for entity in entities:
             attributes = await self._get_entity_attributes(session, entity)
-            output.append({
-                "entity_name": entity.entity_name,
-                "entity_type": entity.entity_type,
-                "attributes": attributes,
-            })
+            output.append(
+                {
+                    "entity_name": entity.entity_name,
+                    "entity_type": entity.entity_type,
+                    "attributes": attributes,
+                }
+            )
 
         logger.info("entities_fetched", entity_type=entity_type, count=len(output))
         return output
@@ -123,9 +124,7 @@ class EAVRepository(BaseEAVRepository):
     ) -> list[dict]:
         """Get all column metadata entities for a given table name."""
         attr_result = await session.execute(
-            select(Attribute).where(
-                Attribute.attribute_name == "column_belongs_to"
-            )
+            select(Attribute).where(Attribute.attribute_name == "column_belongs_to")
         )
         belongs_to_attr = attr_result.scalar_one_or_none()
         if belongs_to_attr is None:

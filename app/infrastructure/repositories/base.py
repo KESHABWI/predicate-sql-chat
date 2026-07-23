@@ -70,7 +70,7 @@ class BaseEAVRepository(ABC):
         select_fields match perfectly.
         """
         attr_values = await self._get_entity_attributes(session, entity)
-        
+
         row = {
             "entity_id": str(entity.entity_id),
             "entity_name": entity.entity_name,
@@ -80,7 +80,7 @@ class BaseEAVRepository(ABC):
             "name": entity.entity_name,
             **attr_values,
         }
-        
+
         # Add primary key and foreign key aliases based on entity type
         if entity.entity_type == "customer":
             row["customer_id"] = str(entity.entity_id)
@@ -94,10 +94,8 @@ class BaseEAVRepository(ABC):
             # Alias foreign key: belongs_to_account -> account_id
             if "belongs_to_account" in attr_values:
                 row["account_id"] = attr_values["belongs_to_account"]
-                
+
         return row
-
-
 
     def _apply_conditions(
         self,
@@ -110,10 +108,12 @@ class BaseEAVRepository(ABC):
             return rows
 
         def matches(row: dict[str, Any]) -> bool:
-            results = [
-                self._check_condition(row, cond) for cond in conditions
-            ]
-            return all(results) if logical_operator == LogicalOperator.AND else any(results)
+            results = [self._check_condition(row, cond) for cond in conditions]
+            return (
+                all(results)
+                if logical_operator == LogicalOperator.AND
+                else any(results)
+            )
 
         return [row for row in rows if matches(row)]
 
@@ -137,7 +137,7 @@ class BaseEAVRepository(ABC):
 
         try:
             return handler(row_value, condition.value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return False
 
     @staticmethod

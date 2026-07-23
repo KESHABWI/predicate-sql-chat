@@ -29,7 +29,9 @@ class ChatHistoryRepository:
             return db_session
         except Exception as exc:
             await session.rollback()
-            raise RepositoryError(f"Failed to create chat session: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to create chat session: {exc}", cause=exc
+            ) from exc
 
     async def get_session(
         self,
@@ -43,7 +45,9 @@ class ChatHistoryRepository:
             )
             return result.scalar_one_or_none()
         except Exception as exc:
-            raise RepositoryError(f"Failed to retrieve chat session {session_id}: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to retrieve chat session {session_id}: {exc}", cause=exc
+            ) from exc
 
     async def list_sessions(self, session: AsyncSession) -> Sequence[ChatSession]:
         """List all chat sessions ordered by creation date descending."""
@@ -53,7 +57,9 @@ class ChatHistoryRepository:
             )
             return result.scalars().all()
         except Exception as exc:
-            raise RepositoryError(f"Failed to list chat sessions: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to list chat sessions: {exc}", cause=exc
+            ) from exc
 
     async def rename_session(
         self,
@@ -69,10 +75,14 @@ class ChatHistoryRepository:
                 .values(title=title)
             )
             await session.commit()
-            logger.info("chat_session_renamed", session_id=str(session_id), new_title=title)
+            logger.info(
+                "chat_session_renamed", session_id=str(session_id), new_title=title
+            )
         except Exception as exc:
             await session.rollback()
-            raise RepositoryError(f"Failed to rename chat session {session_id}: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to rename chat session {session_id}: {exc}", cause=exc
+            ) from exc
 
     async def delete_session(
         self,
@@ -88,7 +98,9 @@ class ChatHistoryRepository:
             logger.info("chat_session_deleted", session_id=str(session_id))
         except Exception as exc:
             await session.rollback()
-            raise RepositoryError(f"Failed to delete chat session {session_id}: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to delete chat session {session_id}: {exc}", cause=exc
+            ) from exc
 
     async def create_message(
         self,
@@ -112,7 +124,10 @@ class ChatHistoryRepository:
             return msg
         except Exception as exc:
             await session.rollback()
-            raise RepositoryError(f"Failed to create chat message for session {session_id}: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to create chat message for session {session_id}: {exc}",
+                cause=exc,
+            ) from exc
 
     async def get_messages(
         self,
@@ -128,4 +143,7 @@ class ChatHistoryRepository:
             )
             return result.scalars().all()
         except Exception as exc:
-            raise RepositoryError(f"Failed to get chat messages for session {session_id}: {exc}", cause=exc) from exc
+            raise RepositoryError(
+                f"Failed to get chat messages for session {session_id}: {exc}",
+                cause=exc,
+            ) from exc

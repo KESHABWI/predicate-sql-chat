@@ -1,7 +1,7 @@
 import os
 import pytest
 import pytest_asyncio
-from typing import AsyncIterator, Any
+from typing import AsyncIterator
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from app.db.base import Base
 from app.db.seed import seed_database
@@ -10,7 +10,13 @@ from app.infrastructure.llm.fallback_chain import build_fallback_chain
 from app.infrastructure.repositories.eav_repository import EAVRepository
 from app.application.query_executor import QueryExecutorService
 from app.application.use_cases import ChatUseCase
-from app.domain.predicates import ComparisonOperator, PredicateExpression, FilterCondition, LogicalOperator, QueryResult
+from app.domain.predicates import (
+    ComparisonOperator,
+    PredicateExpression,
+    FilterCondition,
+    QueryResult,
+)
+
 
 # A rule-based LLM provider for scenarios to ensure fast, deterministic tests
 # when real LLM APIs are unavailable or rate-limited.
@@ -18,7 +24,9 @@ class ScenarioLLMProvider(LLMProvider):
     def __init__(self, real_provider: LLMProvider | None = None) -> None:
         self.real_provider = real_provider
 
-    async def generate_predicate(self, question: str, schema: str) -> PredicateExpression | None:
+    async def generate_predicate(
+        self, question: str, schema: str
+    ) -> PredicateExpression | None:
         if os.environ.get("RUN_REAL_LLM_TESTS") == "true" and self.real_provider:
             try:
                 return await self.real_provider.generate_predicate(question, schema)
@@ -38,9 +46,9 @@ class ScenarioLLMProvider(LLMProvider):
                     FilterCondition(
                         field="address_country",
                         operator=ComparisonOperator.EQ,
-                        value="Nepal"
+                        value="Nepal",
                     )
-                ]
+                ],
             )
 
         if "aarav sharma" in q:
@@ -50,9 +58,9 @@ class ScenarioLLMProvider(LLMProvider):
                     FilterCondition(
                         field="full_name",
                         operator=ComparisonOperator.EQ,
-                        value="Aarav Sharma"
+                        value="Aarav Sharma",
                     )
-                ]
+                ],
             )
 
         if "overdue loans" in q:
@@ -62,9 +70,9 @@ class ScenarioLLMProvider(LLMProvider):
                     FilterCondition(
                         field="loan_status",
                         operator=ComparisonOperator.EQ,
-                        value="overdue"
+                        value="overdue",
                     )
-                ]
+                ],
             )
 
         if "checking accounts" in q and ("greater than" in q or "10000" in q):
@@ -74,14 +82,14 @@ class ScenarioLLMProvider(LLMProvider):
                     FilterCondition(
                         field="account_type",
                         operator=ComparisonOperator.EQ,
-                        value="checking"
+                        value="checking",
                     ),
                     FilterCondition(
                         field="current_balance",
                         operator=ComparisonOperator.GT,
-                        value=10000
-                    )
-                ]
+                        value=10000,
+                    ),
+                ],
             )
 
         if "bachat khata" in q:
@@ -91,9 +99,9 @@ class ScenarioLLMProvider(LLMProvider):
                     FilterCondition(
                         field="account_type",
                         operator=ComparisonOperator.EQ,
-                        value="savings"
+                        value="savings",
                     )
-                ]
+                ],
             )
 
         return None
@@ -106,7 +114,9 @@ class ScenarioLLMProvider(LLMProvider):
     ) -> str:
         if os.environ.get("RUN_REAL_LLM_TESTS") == "true" and self.real_provider:
             try:
-                return await self.real_provider.generate_response(question, predicate, result)
+                return await self.real_provider.generate_response(
+                    question, predicate, result
+                )
             except Exception:
                 pass
 
@@ -114,7 +124,9 @@ class ScenarioLLMProvider(LLMProvider):
         if predicate.table == "customers":
             if "nepal" in q:
                 names = [row.get("full_name") for row in result.rows]
-                return f"We have {result.row_count} customers from Nepal: " + ", ".join(filter(None, names))
+                return f"We have {result.row_count} customers from Nepal: " + ", ".join(
+                    filter(None, names)
+                )
             if "aarav" in q:
                 if result.rows:
                     row = result.rows[0]
@@ -126,7 +138,10 @@ class ScenarioLLMProvider(LLMProvider):
         if predicate.table == "accounts":
             if "checking" in q:
                 accs = [row.get("entity_name") for row in result.rows]
-                return "Checking accounts with balance greater than 10000: " + ", ".join(filter(None, accs))
+                return (
+                    "Checking accounts with balance greater than 10000: "
+                    + ", ".join(filter(None, accs))
+                )
             if "bachat" in q or "savings" in q:
                 return f"We found {result.row_count} savings accounts."
         return "Here is the requested information."
@@ -159,16 +174,16 @@ class ScenarioLLMProvider(LLMProvider):
 async def test_session():
     # Setup in-memory sqlite db
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        
+
     session_factory = async_sessionmaker(
         bind=engine,
         expire_on_commit=False,
         class_=AsyncSession,
     )
-    
+
     async with session_factory() as session:
         await seed_database(session)
         yield session
@@ -183,11 +198,11 @@ def chat_use_case():
         real_llm = build_fallback_chain()
     except Exception:
         pass
-    
+
     llm_provider = ScenarioLLMProvider(real_provider=real_llm)
     eav_repo = EAVRepository()
     query_executor = QueryExecutorService()
-    
+
     return ChatUseCase(
         llm_provider=llm_provider,
         eav_repo=eav_repo,
@@ -208,7 +223,10 @@ async def test_scenario_greeting(test_session, chat_use_case):
     assert result.predicate_used is None
     assert result.query_result is None
     assert len(result.answer) > 0
-    assert any(word in result.answer.lower() for word in ["assistant", "banking", "help", "hello", "hi"])
+    assert any(
+        word in result.answer.lower()
+        for word in ["assistant", "banking", "help", "hello", "hi"]
+    )
 
 
 @pytest.mark.asyncio
@@ -238,16 +256,22 @@ async def test_scenario_nepal_customers(test_session, chat_use_case):
     assert result.error is None
     assert result.predicate_used is not None
     assert result.predicate_used.table == "customers"
-    
+
     # Check country condition is generated
-    country_cond = next((c for c in result.predicate_used.conditions if "country" in c.field.lower()), None)
+    country_cond = next(
+        (c for c in result.predicate_used.conditions if "country" in c.field.lower()),
+        None,
+    )
     assert country_cond is not None
     assert country_cond.value.lower() == "nepal"
 
     assert result.query_result is not None
     assert result.query_result.row_count == 8
     # Verify some Nepali customer names are in the final answer
-    assert any(name in result.answer for name in ["Aarav", "Priya", "Rohan", "Sita", "Kamala", "Dipak"])
+    assert any(
+        name in result.answer
+        for name in ["Aarav", "Priya", "Rohan", "Sita", "Kamala", "Dipak"]
+    )
 
 
 @pytest.mark.asyncio
@@ -262,9 +286,11 @@ async def test_scenario_aarav_sharma_info(test_session, chat_use_case):
     assert result.error is None
     assert result.predicate_used is not None
     assert result.predicate_used.table == "customers"
-    
+
     # Verify condition filters for Aarav Sharma
-    name_cond = next((c for c in result.predicate_used.conditions if "name" in c.field.lower()), None)
+    name_cond = next(
+        (c for c in result.predicate_used.conditions if "name" in c.field.lower()), None
+    )
     assert name_cond is not None
     assert "aarav" in name_cond.value.lower()
 
@@ -286,9 +312,12 @@ async def test_scenario_overdue_loans(test_session, chat_use_case):
     assert result.error is None
     assert result.predicate_used is not None
     assert result.predicate_used.table == "loans"
-    
+
     # Verify status is filtered to overdue
-    status_cond = next((c for c in result.predicate_used.conditions if "status" in c.field.lower()), None)
+    status_cond = next(
+        (c for c in result.predicate_used.conditions if "status" in c.field.lower()),
+        None,
+    )
     assert status_cond is not None
     assert status_cond.value.lower() == "overdue"
 
@@ -312,12 +341,17 @@ async def test_scenario_high_balance_checking(test_session, chat_use_case):
     assert result.predicate_used.table == "accounts"
 
     # Verify checking account type filter
-    type_cond = next((c for c in result.predicate_used.conditions if "type" in c.field.lower()), None)
+    type_cond = next(
+        (c for c in result.predicate_used.conditions if "type" in c.field.lower()), None
+    )
     assert type_cond is not None
     assert type_cond.value.lower() == "checking"
 
     # Verify balance filter
-    bal_cond = next((c for c in result.predicate_used.conditions if "balance" in c.field.lower()), None)
+    bal_cond = next(
+        (c for c in result.predicate_used.conditions if "balance" in c.field.lower()),
+        None,
+    )
     assert bal_cond is not None
     assert bal_cond.operator in [ComparisonOperator.GT, ComparisonOperator.GTE]
     assert float(bal_cond.value) >= 10000
@@ -343,6 +377,8 @@ async def test_scenario_nepali_synonym_bachat_khata(test_session, chat_use_case)
     assert result.predicate_used.table == "accounts"
 
     # 'bachat' maps to savings
-    type_cond = next((c for c in result.predicate_used.conditions if "type" in c.field.lower()), None)
+    type_cond = next(
+        (c for c in result.predicate_used.conditions if "type" in c.field.lower()), None
+    )
     assert type_cond is not None
     assert type_cond.value.lower() == "savings"

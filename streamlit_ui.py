@@ -4,8 +4,6 @@ A ChatGPT-class banking assistant powered by a predicate logic SQL pipeline.
 """
 
 import uuid
-import time
-import json
 import streamlit as st
 from pathlib import Path
 
@@ -26,7 +24,8 @@ if css_path.exists():
         st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
 
 # Inline critical overrides
-st.markdown("""
+st.markdown(
+    """
 <style>
 /* Hard-override Streamlit defaults */
 [data-testid="stAppViewContainer"] {
@@ -94,7 +93,10 @@ st.markdown("""
 }
 div[data-testid="stSidebarNav"] { display: none; }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
+
 
 # ── API Client ─────────────────────────────────────────────────────────────
 @st.cache_resource
@@ -108,7 +110,7 @@ client = get_client()
 if "active_session_id" not in st.session_state:
     st.session_state.active_session_id = None
 if "messages" not in st.session_state:
-    st.session_state.messages = []     # list of {role, content, meta}
+    st.session_state.messages = []  # list of {role, content, meta}
 if "sessions" not in st.session_state:
     st.session_state.sessions = []
 if "schema" not in st.session_state:
@@ -117,10 +119,11 @@ if "schema" not in st.session_state:
 
 # ── Helpers ────────────────────────────────────────────────────────────────
 
+
 def load_sessions():
     try:
         st.session_state.sessions = client.list_sessions()
-    except (APIConnectionError, APIResponseError):
+    except APIConnectionError, APIResponseError:
         st.session_state.sessions = []
 
 
@@ -128,10 +131,9 @@ def load_messages(session_id: str):
     try:
         msgs = client.get_messages(session_id)
         st.session_state.messages = [
-            {"role": m["role"], "content": m["content"], "meta": None}
-            for m in msgs
+            {"role": m["role"], "content": m["content"], "meta": None} for m in msgs
         ]
-    except (APIConnectionError, APIResponseError):
+    except APIConnectionError, APIResponseError:
         st.session_state.messages = []
 
 
@@ -158,9 +160,12 @@ def delete_session(session_id: str):
         st.error(f"Failed to delete session: {e}")
 
 
-def _bubble_html(role: str, content: str, meta: dict | None = None, streaming: bool = False) -> str:
+def _bubble_html(
+    role: str, content: str, meta: dict | None = None, streaming: bool = False
+) -> str:
     """Build the HTML string for a chat message bubble."""
     import html as html_lib
+
     safe_content = html_lib.escape(content).replace("\n", "<br>")
 
     if role == "user":
@@ -168,7 +173,7 @@ def _bubble_html(role: str, content: str, meta: dict | None = None, streaming: b
             '<div class="msg-wrapper user">'
             '<div class="avatar user">👤</div>'
             f'<div class="bubble user">{safe_content}</div>'
-            '</div>'
+            "</div>"
         )
     else:
         meta_html = ""
@@ -187,8 +192,10 @@ def _bubble_html(role: str, content: str, meta: dict | None = None, streaming: b
                 else:
                     label = table
                 # Add condition count badge if multiple conditions
-                badge = f' +{len(conditions)-1}' if len(conditions) > 1 else ""
-                meta_html += f'<span class="meta-tag predicate">🔍 {label}{badge}</span>'
+                badge = f" +{len(conditions) - 1}" if len(conditions) > 1 else ""
+                meta_html += (
+                    f'<span class="meta-tag predicate">🔍 {label}{badge}</span>'
+                )
             if meta.get("query_result") is not None:
                 rows = meta["query_result"].get("row_count", 0)
                 if rows > 0:
@@ -197,12 +204,14 @@ def _bubble_html(role: str, content: str, meta: dict | None = None, streaming: b
                     meta_html += '<span class="meta-tag no-data">⚠ No data found</span>'
 
         cursor = '<span style="opacity:0.5">▌</span>' if streaming else ""
-        meta_section = f'<div style="margin-top:8px">{meta_html}</div>' if meta_html else ""
+        meta_section = (
+            f'<div style="margin-top:8px">{meta_html}</div>' if meta_html else ""
+        )
         return (
             '<div class="msg-wrapper bot">'
             '<div class="avatar bot">🏦</div>'
             f'<div class="bubble bot">{safe_content}{cursor}{meta_section}</div>'
-            '</div>'
+            "</div>"
         )
 
 
@@ -211,11 +220,11 @@ def render_message(role: str, content: str, meta: dict | None = None):
     st.html(_bubble_html(role, content, meta))
 
 
-
 # ── Sidebar ────────────────────────────────────────────────────────────────
 with st.sidebar:
     # Header
-    st.markdown("""
+    st.markdown(
+        """
     <div style="padding: 16px 0 24px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
         <div style="font-size: 22px; font-weight: 700; letter-spacing: -0.5px; color: #f1f5f9;">
             🏦 PredicateSQL
@@ -224,20 +233,25 @@ with st.sidebar:
             NL → Predicate Logic → SQL
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     # Backend health indicator
     is_healthy = client.check_health()
     status_color = "#22c55e" if is_healthy else "#ef4444"
     status_text = "Backend Online" if is_healthy else "Backend Offline"
-    st.markdown(f"""
+    st.markdown(
+        f"""
     <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(255,255,255,0.04);
                 border-radius:8px;margin-bottom:16px;border:1px solid rgba(255,255,255,0.06);">
         <div style="width:8px;height:8px;border-radius:50%;background:{status_color};
                     box-shadow:0 0 8px {status_color};flex-shrink:0;"></div>
         <span style="font-size:13px;color:#94a3b8;">{status_text}</span>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     # New Chat button
     if st.button("✨  New Chat", use_container_width=True, type="primary"):
@@ -252,16 +266,24 @@ with st.sidebar:
 
     # Past sessions list
     if st.session_state.sessions:
-        st.markdown('<div style="font-size:11px;font-weight:600;color:#64748b;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Recent Chats</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div style="font-size:11px;font-weight:600;color:#64748b;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Recent Chats</div>',
+            unsafe_allow_html=True,
+        )
         for sess in st.session_state.sessions[:20]:
             sid = sess["session_id"]
             title = sess.get("title", "Untitled")[:32]
             is_active = sid == st.session_state.active_session_id
-            
+
             col1, col2 = st.columns([5, 1])
             with col1:
                 btn_style = "primary" if is_active else "secondary"
-                if st.button(f"{'▶ ' if is_active else ''}{title}", key=f"sess_{sid}", use_container_width=True, type=btn_style):
+                if st.button(
+                    f"{'▶ ' if is_active else ''}{title}",
+                    key=f"sess_{sid}",
+                    use_container_width=True,
+                    type=btn_style,
+                ):
                     switch_session(sid)
                     st.rerun()
             with col2:
@@ -283,14 +305,21 @@ with st.sidebar:
 
         if st.session_state.schema:
             import html as html_lib
+
             for tbl in st.session_state.schema.get("tables", []):
                 # Build columns HTML
                 cols_html = ""
                 for col in tbl.get("columns", []):
                     flags = []
-                    if col.get("is_primary_key"): flags.append("PK")
-                    if col.get("is_sensitive"): flags.append("🔒")
-                    flag_str = f" <small style='color:#f59e0b'>{' '.join(flags)}</small>" if flags else ""
+                    if col.get("is_primary_key"):
+                        flags.append("PK")
+                    if col.get("is_sensitive"):
+                        flags.append("🔒")
+                    flag_str = (
+                        f" <small style='color:#f59e0b'>{' '.join(flags)}</small>"
+                        if flags
+                        else ""
+                    )
                     col_name = html_lib.escape(col.get("column_name", ""))
                     data_type = html_lib.escape(col.get("data_type", ""))
                     cols_html += (
@@ -305,13 +334,12 @@ with st.sidebar:
                     'margin-bottom:8px;border:1px solid rgba(255,255,255,0.06);">'
                     f'<div style="font-weight:600;font-size:13px;color:#e2e8f0;">📋 {tbl_name}</div>'
                     f'<div style="font-size:11px;color:#64748b;margin-bottom:6px;">{row_count} records</div>'
-                    f'{cols_html}'
-                    '</div>'
+                    f"{cols_html}"
+                    "</div>"
                 )
                 st.html(card_html)
         elif not is_healthy:
             st.caption("Start the API server to view schema.")
-
 
 
 # ── Main Chat Area ─────────────────────────────────────────────────────────
@@ -319,7 +347,8 @@ with st.sidebar:
 # Title bar
 col_title, col_info = st.columns([3, 1])
 with col_title:
-    st.markdown("""
+    st.markdown(
+        """
     <div style="padding: 8px 0 20px;">
         <h1 style="margin:0;font-size:28px;font-weight:700;letter-spacing:-0.5px;
                    background:linear-gradient(135deg,#60a5fa,#a78bfa);
@@ -330,14 +359,19 @@ with col_title:
             Ask questions about customers, accounts & loans in plain English.
         </p>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 if not is_healthy:
-    st.warning("⚠ **Backend not reachable.** Start the API with: `uv run uvicorn app.main:app --reload`")
+    st.warning(
+        "⚠ **Backend not reachable.** Start the API with: `uv run uvicorn app.main:app --reload`"
+    )
 
 # Example questions
 if not st.session_state.messages:
-    st.markdown("""
+    st.markdown(
+        """
     <div style="text-align:center;padding:40px 0 20px;color:#64748b;">
         <div style="font-size:48px;margin-bottom:12px;">🏦</div>
         <div style="font-size:18px;font-weight:600;color:#94a3b8;margin-bottom:8px;">
@@ -345,7 +379,9 @@ if not st.session_state.messages:
         </div>
         <div style="font-size:14px;">Try one of these questions to get started:</div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     example_questions = [
         "Show me all customers from Nepal",
@@ -384,7 +420,9 @@ with st.form("chat_form", clear_on_submit=True):
             key="chat_input",
         )
     with col_send:
-        submitted = st.form_submit_button("Send →", use_container_width=True, type="primary")
+        submitted = st.form_submit_button(
+            "Send →", use_container_width=True, type="primary"
+        )
 
 # Handle example question click
 if hasattr(st.session_state, "_pending_question"):
@@ -404,7 +442,9 @@ if submitted and question and question.strip():
     session_id = st.session_state.active_session_id
 
     # Append user message
-    st.session_state.messages.append({"role": "user", "content": question, "meta": None})
+    st.session_state.messages.append(
+        {"role": "user", "content": question, "meta": None}
+    )
     render_message("user", question)
 
     # Stream bot response
@@ -415,10 +455,10 @@ if submitted and question and question.strip():
             '<div class="msg-wrapper bot">'
             '<div class="avatar bot">🏦</div>'
             '<div class="bubble thinking">'
-            '<span>Analyzing your question</span>'
+            "<span>Analyzing your question</span>"
             '<span style="animation:blink 1s step-end infinite">...</span>'
-            '</div></div>'
-            '<style>@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}</style>'
+            "</div></div>"
+            "<style>@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}</style>"
         )
 
         response_text = ""
@@ -441,7 +481,9 @@ if submitted and question and question.strip():
                     thinking_placeholder.empty()
                     response_text += chunk.get("token", "")
                     # Stream update — use _bubble_html with streaming=True for cursor
-                    response_placeholder.html(_bubble_html("assistant", response_text, streaming=True))
+                    response_placeholder.html(
+                        _bubble_html("assistant", response_text, streaming=True)
+                    )
 
                 elif chunk_type == "error":
                     thinking_placeholder.empty()
@@ -451,8 +493,9 @@ if submitted and question and question.strip():
             # Final render without cursor
             thinking_placeholder.empty()
             if response_text:
-                response_placeholder.html(_bubble_html("assistant", response_text, meta_info))
-
+                response_placeholder.html(
+                    _bubble_html("assistant", response_text, meta_info)
+                )
 
         except APIConnectionError as e:
             thinking_placeholder.empty()
@@ -466,12 +509,13 @@ if submitted and question and question.strip():
             render_message("assistant", response_text)
 
     # Save to local session state
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": response_text,
-        "meta": meta_info,
-    })
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": response_text,
+            "meta": meta_info,
+        }
+    )
 
     # Refresh sidebar sessions list
     load_sessions()
-

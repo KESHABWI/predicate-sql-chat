@@ -6,7 +6,6 @@ from pydantic import Field
 
 
 class Settings(BaseSettings):
-
     # App
     app_name: str = "predicate-sql-chat"
     app_env: str = "development"

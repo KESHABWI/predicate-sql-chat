@@ -23,13 +23,9 @@ def setup_logging() -> None:
     ]
 
     if is_development:
-        processors = shared_processors + [
-            structlog.dev.ConsoleRenderer()
-        ]
+        processors = shared_processors + [structlog.dev.ConsoleRenderer()]
     else:
-        processors = shared_processors + [
-            structlog.processors.JSONRenderer()
-        ]
+        processors = shared_processors + [structlog.processors.JSONRenderer()]
 
     structlog.configure(
         processors=processors,

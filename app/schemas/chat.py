@@ -24,4 +24,3 @@ class ChatResponse(BaseModel):
     query_result: QueryResult | None
     session_id: str
     processing_time_ms: float
-

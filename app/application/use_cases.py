@@ -24,7 +24,9 @@ from app.core.logging import bind_request_context, clear_request_context, get_lo
 from app.domain.predicates import PredicateExpression, QueryResult
 from app.infrastructure.llm.base import LLMProvider
 from app.infrastructure.repositories.eav_repository import EAVRepository
-from app.infrastructure.repositories.chat_history_repository import ChatHistoryRepository
+from app.infrastructure.repositories.chat_history_repository import (
+    ChatHistoryRepository,
+)
 from app.application.query_executor import QueryExecutorService
 from app.application.workflow.graph import build_chat_graph
 
@@ -99,7 +101,9 @@ class ChatUseCase:
             )
 
             if final_state.get("error"):
-                logger.error("use_case_completed_with_error", error=final_state["error"])
+                logger.error(
+                    "use_case_completed_with_error", error=final_state["error"]
+                )
                 return ChatUseCaseResult(
                     answer=(
                         "I'm sorry, I encountered an issue processing your request. "
@@ -116,8 +120,12 @@ class ChatUseCase:
             # Save to chat history
             try:
                 session_uuid = uuid.UUID(session_id)
-                await self._chat_history_repo.create_message(session, session_uuid, "user", question)
-                await self._chat_history_repo.create_message(session, session_uuid, "assistant", answer)
+                await self._chat_history_repo.create_message(
+                    session, session_uuid, "user", question
+                )
+                await self._chat_history_repo.create_message(
+                    session, session_uuid, "assistant", answer
+                )
             except Exception as exc:
                 logger.warning("failed_to_persist_chat_history", error=str(exc))
 
@@ -164,6 +172,7 @@ class ChatUseCase:
             # Return a simple stream with the error
             async def error_stream() -> AsyncIterator[str]:
                 yield f"Error: {final_state['error']}"
+
             return None, None, error_stream()
 
         predicate = final_state.get("predicate")
@@ -193,13 +202,18 @@ class ChatUseCase:
                 # Save to database upon completion
                 try:
                     session_uuid = uuid.UUID(session_id)
-                    await self._chat_history_repo.create_message(session, session_uuid, "user", question)
-                    await self._chat_history_repo.create_message(session, session_uuid, "assistant", full_response)
+                    await self._chat_history_repo.create_message(
+                        session, session_uuid, "user", question
+                    )
+                    await self._chat_history_repo.create_message(
+                        session, session_uuid, "assistant", full_response
+                    )
                 except Exception as exc:
-                    logger.warning("failed_to_persist_chat_history_stream", error=str(exc))
+                    logger.warning(
+                        "failed_to_persist_chat_history_stream", error=str(exc)
+                    )
 
             finally:
                 clear_request_context()
 
         return predicate, query_result, response_stream_generator()
-

@@ -26,14 +26,14 @@ SQL_OPERATOR_HANDLERS: dict[
     ComparisonOperator,
     Callable[[Column[Any], Any], ColumnElement[bool]],
 ] = {
-    ComparisonOperator.EQ:      lambda col, val: col == val,
-    ComparisonOperator.NEQ:     lambda col, val: col != val,
-    ComparisonOperator.GT:      lambda col, val: col > val,
-    ComparisonOperator.GTE:     lambda col, val: col >= val,
-    ComparisonOperator.LT:      lambda col, val: col < val,
-    ComparisonOperator.LTE:     lambda col, val: col <= val,
-    ComparisonOperator.LIKE:    lambda col, val: col.like(val),
-    ComparisonOperator.IN:      lambda col, val: col.in_(val),
+    ComparisonOperator.EQ: lambda col, val: col == val,
+    ComparisonOperator.NEQ: lambda col, val: col != val,
+    ComparisonOperator.GT: lambda col, val: col > val,
+    ComparisonOperator.GTE: lambda col, val: col >= val,
+    ComparisonOperator.LT: lambda col, val: col < val,
+    ComparisonOperator.LTE: lambda col, val: col <= val,
+    ComparisonOperator.LIKE: lambda col, val: col.like(val),
+    ComparisonOperator.IN: lambda col, val: col.in_(val),
     ComparisonOperator.BETWEEN: lambda col, val: col.between(val[0], val[1]),
 }
 
@@ -41,6 +41,7 @@ SQL_OPERATOR_HANDLERS: dict[
 # ── Python-level operator handlers ─────────────────────────────────────────
 # Each callable receives (row_value, condition_value) and returns bool.
 # Both arguments may be None — handlers must guard for that.
+
 
 def _eq(a: Any, b: Any) -> bool:
     return str(a).lower() == str(b).lower()
@@ -54,7 +55,7 @@ def _numeric_compare(a: Any, b: Any, op: str) -> bool:
     try:
         fa, fb = float(a), float(b)
         return {">": fa > fb, ">=": fa >= fb, "<": fa < fb, "<=": fa <= fb}[op]
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
 
 
@@ -73,18 +74,18 @@ def _between(a: Any, b: Any) -> bool:
         fa = float(a)
         low, high = float(b[0]), float(b[1])
         return low <= fa <= high
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         return False
 
 
 PYTHON_OPERATOR_HANDLERS: dict[ComparisonOperator, Callable[[Any, Any], bool]] = {
-    ComparisonOperator.EQ:      _eq,
-    ComparisonOperator.NEQ:     _neq,
-    ComparisonOperator.GT:      lambda a, b: _numeric_compare(a, b, ">"),
-    ComparisonOperator.GTE:     lambda a, b: _numeric_compare(a, b, ">="),
-    ComparisonOperator.LT:      lambda a, b: _numeric_compare(a, b, "<"),
-    ComparisonOperator.LTE:     lambda a, b: _numeric_compare(a, b, "<="),
-    ComparisonOperator.LIKE:    _like,
-    ComparisonOperator.IN:      _in,
+    ComparisonOperator.EQ: _eq,
+    ComparisonOperator.NEQ: _neq,
+    ComparisonOperator.GT: lambda a, b: _numeric_compare(a, b, ">"),
+    ComparisonOperator.GTE: lambda a, b: _numeric_compare(a, b, ">="),
+    ComparisonOperator.LT: lambda a, b: _numeric_compare(a, b, "<"),
+    ComparisonOperator.LTE: lambda a, b: _numeric_compare(a, b, "<="),
+    ComparisonOperator.LIKE: _like,
+    ComparisonOperator.IN: _in,
     ComparisonOperator.BETWEEN: _between,
 }

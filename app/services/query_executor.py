@@ -1,9 +1,5 @@
 """Executes PredicateExpression objects against the EAV database."""
 
-import uuid
-import decimal
-from datetime import datetime, date
-
 from sqlalchemy import select, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +17,11 @@ logger = get_logger(__name__)
 
 # Columns that actually exist on the Entity model
 ENTITY_MODEL_COLUMNS = {
-    "entity_id", "entity_name", "entity_type", "description", "created_at"
+    "entity_id",
+    "entity_name",
+    "entity_type",
+    "description",
+    "created_at",
 }
 
 
@@ -112,8 +112,7 @@ class QueryExecutor:
 
             # Apply select_fields filter
             if predicate.select_fields:
-                row = {k: v for k, v in row.items()
-                       if k in predicate.select_fields}
+                row = {k: v for k, v in row.items() if k in predicate.select_fields}
 
             enriched_rows.append(row)
 
@@ -130,8 +129,8 @@ class QueryExecutor:
         """
         table_to_entity_type = {
             "customers": "customer",
-            "accounts":  "account",
-            "loans":     "loan",
+            "accounts": "account",
+            "loans": "loan",
         }
         entity_type = table_to_entity_type.get(predicate.table)
         if entity_type is None:
@@ -156,16 +155,13 @@ class QueryExecutor:
         # Apply select_fields
         if predicate.select_fields:
             filtered_rows = [
-                {k: v for k, v in row.items()
-                 if k in predicate.select_fields}
+                {k: v for k, v in row.items() if k in predicate.select_fields}
                 for row in filtered_rows
             ]
 
         # Apply order_by
         if predicate.order_by:
-            filtered_rows.sort(
-                key=lambda row: row.get(predicate.order_by) or ""
-            )
+            filtered_rows.sort(key=lambda row: row.get(predicate.order_by) or "")
 
         limit = predicate.limit or 20
         return filtered_rows[:limit]
@@ -185,9 +181,7 @@ class QueryExecutor:
 
         attributes: dict = {}
         for entity_value, attribute in rows:
-            attributes[attribute.attribute_name] = self._extract_value(
-                entity_value
-            )
+            attributes[attribute.attribute_name] = self._extract_value(entity_value)
         return attributes
 
     async def _reconstruct_row(
@@ -214,9 +208,7 @@ class QueryExecutor:
             return rows
 
         def row_matches(row: dict) -> bool:
-            results = [
-                self._check_condition(row, cond) for cond in conditions
-            ]
+            results = [self._check_condition(row, cond) for cond in conditions]
             if logical_operator == LogicalOperator.AND:
                 return all(results)
             return any(results)
@@ -255,7 +247,7 @@ class QueryExecutor:
             elif op == ComparisonOperator.IN:
                 values_lower = [str(v).lower() for v in condition_value]
                 return str(row_value).lower() in values_lower
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             return False
 
         return False
@@ -283,9 +275,7 @@ class QueryExecutor:
             return column.in_(val)
         return None
 
-    def _extract_value(
-        self, entity_value: EntityValue
-    ) -> str | float | bool | None:
+    def _extract_value(self, entity_value: EntityValue) -> str | float | bool | None:
         """Return the populated value from an EntityValue row."""
         if entity_value.string_value is not None:
             return entity_value.string_value

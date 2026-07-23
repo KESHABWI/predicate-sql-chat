@@ -39,12 +39,11 @@ logger = get_logger(__name__)
 
 # Registry: name → constructor.  Adding a provider requires one entry here.
 _PROVIDER_REGISTRY: dict[str, type] = {
-    "groq":   GroqProvider,
+    "groq": GroqProvider,
     "gemini": GeminiProvider,
     "ollama": OllamaProvider,
     "simulated": SimulatedProvider,
 }
-
 
 
 class FallbackChain:
@@ -63,7 +62,9 @@ class FallbackChain:
         question: str,
         schema: str,
     ) -> PredicateExpression | None:
-        return await self._try_all("generate_predicate", question=question, schema=schema)
+        return await self._try_all(
+            "generate_predicate", question=question, schema=schema
+        )
 
     async def generate_response(
         self,
@@ -136,7 +137,9 @@ class FallbackChain:
         )
         raise NoValidProviderError()
 
-    async def _try_all_stream(self, method_name: str, **kwargs: Any) -> AsyncIterator[str]:
+    async def _try_all_stream(
+        self, method_name: str, **kwargs: Any
+    ) -> AsyncIterator[str]:
         """
         Iterate through providers for a streaming method, catching ProviderUnavailableError
         and falling back to the next provider.
@@ -171,7 +174,6 @@ class FallbackChain:
             last_error=str(last_error),
         )
         raise NoValidProviderError()
-
 
 
 def build_fallback_chain() -> FallbackChain:

@@ -1,5 +1,8 @@
-import pytest
-from app.domain.predicates import PredicateExpression, FilterCondition, ComparisonOperator, LogicalOperator
+from app.domain.predicates import (
+    PredicateExpression,
+    FilterCondition,
+    ComparisonOperator,
+)
 from app.domain.specifications import (
     AllowedTableSpec,
     NoRawSQLTokensSpec,
@@ -9,9 +12,10 @@ from app.domain.specifications import (
     PREDICATE_VALID_SPEC,
 )
 
+
 def test_allowed_table_spec():
     spec = AllowedTableSpec()
-    
+
     # Valid tables
     for table in ["customers", "accounts", "loans", "entities"]:
         pred = PredicateExpression(table=table)
@@ -25,13 +29,15 @@ def test_allowed_table_spec():
 
 def test_no_raw_sql_tokens_spec():
     spec = NoRawSQLTokensSpec()
-    
+
     # Clean predicate
     pred = PredicateExpression(
         table="customers",
         conditions=[
-            FilterCondition(field="name", operator=ComparisonOperator.EQ, value="Sarah Mitchell")
-        ]
+            FilterCondition(
+                field="name", operator=ComparisonOperator.EQ, value="Sarah Mitchell"
+            )
+        ],
     )
     assert spec.is_satisfied_by(pred) is True
 
@@ -39,8 +45,12 @@ def test_no_raw_sql_tokens_spec():
     pred = PredicateExpression(
         table="customers",
         conditions=[
-            FilterCondition(field="name; DROP TABLE entities;", operator=ComparisonOperator.EQ, value="Sarah Mitchell")
-        ]
+            FilterCondition(
+                field="name; DROP TABLE entities;",
+                operator=ComparisonOperator.EQ,
+                value="Sarah Mitchell",
+            )
+        ],
     )
     assert spec.is_satisfied_by(pred) is False
 
@@ -48,15 +58,19 @@ def test_no_raw_sql_tokens_spec():
     pred = PredicateExpression(
         table="customers",
         conditions=[
-            FilterCondition(field="name", operator=ComparisonOperator.EQ, value="SELECT * FROM accounts")
-        ]
+            FilterCondition(
+                field="name",
+                operator=ComparisonOperator.EQ,
+                value="SELECT * FROM accounts",
+            )
+        ],
     )
     assert spec.is_satisfied_by(pred) is False
 
 
 def test_no_banned_fields_spec():
     spec = NoBannedFieldsSpec()
-    
+
     # Clean select fields
     pred = PredicateExpression(table="customers", select_fields=["name", "email"])
     assert spec.is_satisfied_by(pred) is True
@@ -68,7 +82,7 @@ def test_no_banned_fields_spec():
 
 def test_limit_bounds_spec():
     spec = LimitBoundsSpec()
-    
+
     # Valid limit
     pred = PredicateExpression(table="customers", limit=10)
     assert spec.is_satisfied_by(pred) is True
@@ -84,13 +98,13 @@ def test_limit_bounds_spec():
 
 def test_valid_operator_spec():
     spec = ValidOperatorSpec()
-    
+
     # Valid operators
     pred = PredicateExpression(
         table="customers",
         conditions=[
             FilterCondition(field="age", operator=ComparisonOperator.GT, value=18)
-        ]
+        ],
     )
     assert spec.is_satisfied_by(pred) is True
 
@@ -103,7 +117,7 @@ def test_composite_predicate_valid_spec():
             FilterCondition(field="name", operator=ComparisonOperator.EQ, value="James")
         ],
         select_fields=["name", "email"],
-        limit=20
+        limit=20,
     )
     assert PREDICATE_VALID_SPEC.is_satisfied_by(pred) is True
 
@@ -114,6 +128,6 @@ def test_composite_predicate_valid_spec():
             FilterCondition(field="name", operator=ComparisonOperator.EQ, value="James")
         ],
         select_fields=["national_id"],
-        limit=20
+        limit=20,
     )
     assert PREDICATE_VALID_SPEC.is_satisfied_by(pred) is False

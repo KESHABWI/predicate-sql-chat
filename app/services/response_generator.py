@@ -49,9 +49,7 @@ class ResponseGenerator:
             base_url=settings.ollama_url,
             temperature=0.3,
         )
-        self.llm_chain = primary_llm.with_fallbacks(
-            [fallback_llm, last_resort_llm]
-        )
+        self.llm_chain = primary_llm.with_fallbacks([fallback_llm, last_resort_llm])
 
     async def generate(
         self,

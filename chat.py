@@ -32,7 +32,6 @@ async def chat_loop():
     print("=" * 60)
 
     async with async_session_factory() as session:
-
         print("\n✅ Database schema ready\n")
 
         while True:

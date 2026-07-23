@@ -24,12 +24,8 @@ from app.domain.predicates import (
 class FilterConditionStructured(BaseModel):
     """Single filter condition as the LLM fills it in."""
 
-    field: str = Field(
-        description="Column name to filter on. Must exist in the table."
-    )
-    operator: str = Field(
-        description="One of: eq, neq, gt, gte, lt, lte, like, in"
-    )
+    field: str = Field(description="Column name to filter on. Must exist in the table.")
+    operator: str = Field(description="One of: eq, neq, gt, gte, lt, lte, like, in")
     value: str | int | float | bool | list[Any] = Field(
         description="Value to compare. Use list for 'in'. Use % for 'like'."
     )

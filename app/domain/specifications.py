@@ -47,6 +47,7 @@ SENSITIVE_FIELDS: frozenset[str] = frozenset({"date_of_birth"})
 
 # ── Abstract base ──────────────────────────────────────────────────────────
 
+
 class Specification(ABC, Generic[T]):
     """Abstract base for composable, independently testable specifications."""
 
@@ -75,9 +76,8 @@ class AndSpecification(Specification[T]):
         self._right = right
 
     def is_satisfied_by(self, candidate: T) -> bool:
-        return (
-            self._left.is_satisfied_by(candidate)
-            and self._right.is_satisfied_by(candidate)
+        return self._left.is_satisfied_by(candidate) and self._right.is_satisfied_by(
+            candidate
         )
 
     def reason(self, candidate: T) -> str:
@@ -92,16 +92,12 @@ class OrSpecification(Specification[T]):
         self._right = right
 
     def is_satisfied_by(self, candidate: T) -> bool:
-        return (
-            self._left.is_satisfied_by(candidate)
-            or self._right.is_satisfied_by(candidate)
+        return self._left.is_satisfied_by(candidate) or self._right.is_satisfied_by(
+            candidate
         )
 
     def reason(self, candidate: T) -> str:
-        return (
-            f"{self._left.reason(candidate)} "
-            f"OR {self._right.reason(candidate)}"
-        )
+        return f"{self._left.reason(candidate)} OR {self._right.reason(candidate)}"
 
 
 class NotSpecification(Specification[T]):
@@ -116,6 +112,7 @@ class NotSpecification(Specification[T]):
 
 
 # ── Concrete Specifications ────────────────────────────────────────────────
+
 
 class AllowedTableSpec(Specification[PredicateExpression]):
     """Target table must be one of the four valid logical tables."""
@@ -137,7 +134,9 @@ class NoRawSQLTokensSpec(Specification[PredicateExpression]):
         for cond in candidate.conditions:
             if _SQL_INJECTION_PATTERN.search(cond.field):
                 return False
-            if isinstance(cond.value, str) and _SQL_INJECTION_PATTERN.search(cond.value):
+            if isinstance(cond.value, str) and _SQL_INJECTION_PATTERN.search(
+                cond.value
+            ):
                 return False
             if isinstance(cond.value, list):
                 for v in cond.value:

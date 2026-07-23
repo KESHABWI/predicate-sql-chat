@@ -88,4 +88,3 @@ class LLMProvider(Protocol):
         Raises ProviderUnavailableError on any provider-side failure.
         """
         ...
-

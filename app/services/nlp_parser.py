@@ -53,7 +53,6 @@ Rules:
 
 
 class NLPParser:
-
     def __init__(self) -> None:
 
         primary_llm = ChatGroq(
@@ -74,28 +73,16 @@ class NLPParser:
             temperature=0,
         )
 
-
         # LLM fallback chain
-        base_chain = primary_llm.with_fallbacks(
-            [
-                fallback_llm,
-                last_resort_llm
-            ]
-        )
-
+        base_chain = primary_llm.with_fallbacks([fallback_llm, last_resort_llm])
 
         # Predicate generation chain
-        self.structured_chain = (
-            base_chain
-            .with_structured_output(
-                PredicateExpressionStructured
-            )
+        self.structured_chain = base_chain.with_structured_output(
+            PredicateExpressionStructured
         )
-
 
         # Normal chat chain
         self.chat_chain = base_chain
-
 
     async def parse(
         self,
@@ -103,35 +90,20 @@ class NLPParser:
         schema_description: str,
     ) -> PredicateExpression | None:
 
-
         logger.info(
             "nlp_parsing_started",
             question_preview=question[:80],
         )
 
-
         messages = [
-            SystemMessage(
-                content=SYSTEM_PROMPT
-            ),
-            HumanMessage(
-                content=self._build_prompt(
-                    question,
-                    schema_description
-                )
-            ),
+            SystemMessage(content=SYSTEM_PROMPT),
+            HumanMessage(content=self._build_prompt(question, schema_description)),
         ]
 
-
         try:
-
-            structured_output = (
-                await self.structured_chain.ainvoke(messages)
-            )
-
+            structured_output = await self.structured_chain.ainvoke(messages)
 
             if structured_output.cannot_answer:
-
                 logger.warning(
                     "nlp_parser_cannot_answer",
                     question=question,
@@ -140,26 +112,17 @@ class NLPParser:
 
                 return None
 
-
-            predicate = (
-                structured_output
-                .to_predicate_expression()
-            )
-
+            predicate = structured_output.to_predicate_expression()
 
             return predicate
 
-
         except Exception as error:
-
             logger.error(
                 "nlp_parsing_failed",
                 error=str(error),
             )
 
             return None
-
-
 
     async def chat(
         self,
@@ -170,38 +133,23 @@ class NLPParser:
         Used when no database predicate is generated.
         """
 
-
         messages = [
-            SystemMessage(
-                content=CHAT_SYSTEM_PROMPT
-            ),
-            HumanMessage(
-                content=question
-            )
+            SystemMessage(content=CHAT_SYSTEM_PROMPT),
+            HumanMessage(content=question),
         ]
 
-
         try:
-
-            response = await self.chat_chain.ainvoke(
-                messages
-            )
+            response = await self.chat_chain.ainvoke(messages)
 
             return response.content
 
-
         except Exception as error:
-
             logger.error(
                 "chat_fallback_failed",
                 error=str(error),
             )
 
-            return (
-                "Sorry, I am unable to answer right now."
-            )
-
-
+            return "Sorry, I am unable to answer right now."
 
     def _build_prompt(
         self,

@@ -14,6 +14,7 @@ eav_repo = EAVRepository()
 
 # ── Pydantic Schemas ───────────────────────────────────────────────────────
 
+
 class ColumnMetadata(BaseModel):
     column_name: str
     data_type: str
@@ -35,6 +36,7 @@ class SchemaIntrospectionResponse(BaseModel):
 
 
 # ── API Routes ─────────────────────────────────────────────────────────────
+
 
 @router.get("", response_model=SchemaIntrospectionResponse)
 async def get_db_schema_metadata(
@@ -84,7 +86,9 @@ async def get_db_schema_metadata(
                 )
             )
 
-        return SchemaIntrospectionResponse(tables=tables, raw_schema_text=raw_schema_text)
+        return SchemaIntrospectionResponse(
+            tables=tables, raw_schema_text=raw_schema_text
+        )
 
     except Exception as exc:
         raise HTTPException(

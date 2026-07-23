@@ -107,7 +107,9 @@ async def handle_chat_question_stream(
             "type": "metadata",
             "session_id": session_id,
             "predicate": predicate.model_dump(mode="json") if predicate else None,
-            "query_result": query_result.model_dump(mode="json") if query_result else None,
+            "query_result": query_result.model_dump(mode="json")
+            if query_result
+            else None,
         }
         yield f"data: {json.dumps(metadata)}\n\n"
 
@@ -120,4 +122,3 @@ async def handle_chat_question_stream(
             yield f"data: {json.dumps(chunk)}\n\n"
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
-

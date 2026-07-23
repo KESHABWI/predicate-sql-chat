@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.base import get_async_session
-from app.infrastructure.repositories.chat_history_repository import ChatHistoryRepository
+from app.infrastructure.repositories.chat_history_repository import (
+    ChatHistoryRepository,
+)
 from app.core.exceptions import RepositoryError
 
 router = APIRouter(prefix="/chats", tags=["Chat History"])
@@ -14,6 +16,7 @@ repo = ChatHistoryRepository()
 
 
 # ── Pydantic Schemas ───────────────────────────────────────────────────────
+
 
 class ChatSessionCreate(BaseModel):
     session_id: uuid.UUID = Field(default_factory=uuid.uuid4)
@@ -46,6 +49,7 @@ class ChatMessageResponse(BaseModel):
 
 # ── API Routes ─────────────────────────────────────────────────────────────
 
+
 @router.get("", response_model=list[ChatSessionResponse])
 async def list_chat_sessions(
     session: AsyncSession = Depends(get_async_session),
@@ -60,7 +64,9 @@ async def list_chat_sessions(
         ) from exc
 
 
-@router.post("", response_model=ChatSessionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=ChatSessionResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_chat_session(
     request: ChatSessionCreate,
     session: AsyncSession = Depends(get_async_session),

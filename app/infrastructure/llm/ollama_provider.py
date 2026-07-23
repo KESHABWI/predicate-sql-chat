@@ -127,8 +127,8 @@ class OllamaProvider:
             raise ProviderUnavailableError(_PROVIDER_NAME, exc) from exc
 
 
-
 # ── Prompt builders ────────────────────────────────────────────────────────
+
 
 def _build_predicate_prompt(question: str, schema: str) -> str:
     return (

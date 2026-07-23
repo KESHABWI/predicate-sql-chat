@@ -126,8 +126,8 @@ class GeminiProvider:
             raise ProviderUnavailableError(_PROVIDER_NAME, exc) from exc
 
 
-
 # ── Prompt builders (shared with groq_provider) ───────────────────────────
+
 
 def _build_predicate_prompt(question: str, schema: str) -> str:
     return (

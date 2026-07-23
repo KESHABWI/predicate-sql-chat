@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging, get_logger
 from app.db.base import async_engine, async_session_factory, Base
 from app.db.seed import seed_database
+
 # Register ORM models so Base.metadata includes all tables before create_all
 from app.db.models.eav import Entity, Attribute, EntityValue  # noqa: F401
 from app.db.models.chat_history import ChatSession, ChatMessage  # noqa: F401
@@ -61,7 +62,6 @@ app.add_middleware(
 app.include_router(chat_router, prefix="/api/v1")
 app.include_router(chats_router, prefix="/api/v1")
 app.include_router(schema_router, prefix="/api/v1")
-
 
 
 @app.get("/health")

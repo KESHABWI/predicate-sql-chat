@@ -48,14 +48,13 @@ def _get_session(config: RunnableConfig) -> AsyncSession:
 # ── Node factory functions ─────────────────────────────────────────────────
 # Each factory captures dependencies via closure and returns the node callable.
 
+
 def make_load_schema_node(
     eav_repo: EAVRepository,
 ) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
     """Returns a node that loads the EAV schema description."""
 
-    async def load_schema_node(
-        state: ChatState, config: RunnableConfig
-    ) -> dict:
+    async def load_schema_node(state: ChatState, config: RunnableConfig) -> dict:
         session = _get_session(config)
         try:
             schema = await eav_repo.get_schema_description(session)
@@ -72,9 +71,7 @@ def make_parse_predicate_node(
 ) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
     """Returns a node that converts a natural language question into a PredicateExpression."""
 
-    async def parse_predicate_node(
-        state: ChatState, config: RunnableConfig
-    ) -> dict:
+    async def parse_predicate_node(state: ChatState, config: RunnableConfig) -> dict:
         question = state.get("question", "")
         schema = state.get("schema_description", "")
 
@@ -95,13 +92,14 @@ def make_parse_predicate_node(
     return parse_predicate_node
 
 
-def make_validate_predicate_node() -> (
-    Callable[[ChatState, RunnableConfig], Awaitable[dict]]
-):
+def make_validate_predicate_node() -> Callable[
+    [ChatState, RunnableConfig], Awaitable[dict]
+]:
     """Returns a node that validates the predicate via Specification pattern."""
 
     async def validate_predicate_node(
-        state: ChatState, config: RunnableConfig  # noqa: ARG001
+        state: ChatState,
+        config: RunnableConfig,  # noqa: ARG001
     ) -> dict:
         predicate = state.get("predicate")
 
@@ -112,7 +110,10 @@ def make_validate_predicate_node() -> (
         if not PREDICATE_VALID_SPEC.is_satisfied_by(predicate):
             reason = PREDICATE_VALID_SPEC.reason(predicate)
             logger.warning("validate_predicate_node_failed", reason=reason)
-            return {"error": f"Predicate validation failed: {reason}", "predicate": None}
+            return {
+                "error": f"Predicate validation failed: {reason}",
+                "predicate": None,
+            }
 
         return {}
 
@@ -124,9 +125,7 @@ def make_execute_query_node(
 ) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
     """Returns a node that executes the validated predicate against the database."""
 
-    async def execute_query_node(
-        state: ChatState, config: RunnableConfig
-    ) -> dict:
+    async def execute_query_node(state: ChatState, config: RunnableConfig) -> dict:
         predicate = state.get("predicate")
         if predicate is None:
             # No predicate — out-of-scope question, skip DB query
@@ -160,9 +159,7 @@ def make_generate_response_node(
       - query_result has rows → call generate_response()
     """
 
-    async def generate_response_node(
-        state: ChatState, config: RunnableConfig
-    ) -> dict:
+    async def generate_response_node(state: ChatState, config: RunnableConfig) -> dict:
         # If stream=True config is passed, bypass response generation (handled by Use Case handle_stream)
         configurable = config.get("configurable") or {}
         if configurable.get("stream"):
@@ -186,8 +183,6 @@ def make_generate_response_node(
             return {"answer": answer}
         except NoValidProviderError as exc:
             logger.error("generate_response_node_no_provider", error=str(exc))
-            return {
-                "answer": "I'm sorry, I'm unable to generate a response right now."
-            }
+            return {"answer": "I'm sorry, I'm unable to generate a response right now."}
 
     return generate_response_node

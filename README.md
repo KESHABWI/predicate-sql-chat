@@ -1,55 +1,73 @@
 # PredicateLogicSQL — Banking Chatbot
 
-A natural language interface for banking databases that translates English queries into validated predicate logic objects, ensuring safe database execution without ever generating raw SQL.
+[![Python 3.14+](https://img.shields.io/badge/python-3.14+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![LangChain](https://img.shields.io/badge/LangChain-121212?style=for-the-badge&logo=chainlink&logoColor=white)](https://www.langchain.com/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-FF6F61?style=for-the-badge&logo=diagrams.net&logoColor=white)](https://www.langchain.com/langgraph)
+[![License MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+
+A natural language interface for banking databases that translates user queries into validated predicate logic objects, ensuring safe database execution without ever generating or executing raw SQL strings.
 
 ---
 
 > [!IMPORTANT]
-> **The Security Guarantee**: The LLM *never* generates or executes raw SQL. Instead, all natural language inputs are parsed into a validated Pydantic `PredicateExpression` structure. The application layer translates these structures into parameterized queries. This architecture completely eliminates the risk of SQL injection.
+> **The Zero Raw SQL Security Guarantee**: The LLM *never* generates or executes raw SQL code. Instead, natural language inputs are parsed into a strictly validated Pydantic `PredicateExpression` structure. The application layer translates these validated structures into parameterized database queries. This architecture completely eliminates the risk of SQL injection attacks.
 
 ---
 
 ## Architecture
 
-The following diagram illustrates the flow from a user question down to database retrieval and response generation:
+The diagram below outlines the end-to-end request lifecycle, from natural language input to safe execution against the Entity-Attribute-Value (EAV) database and response generation:
 
 ```mermaid
 graph TD
-    User([User])
-    UI[Streamlit UI / Terminal CLI]
-    API[FastAPI Endpoint: POST /api/v1/chat]
+    User([User / Client])
+    UI[Streamlit Demo UI / Terminal CLI]
+    API[FastAPI Router: /api/v1/chat]
     NLP[NLP Parser: LangChain Structured Output]
     Exec[Query Executor: Repository Dispatch]
-    DB[(SQLite EAV Database)]
+    DB[(SQLite EAV Datastore)]
     Resp[Response Generator: Natural Language Answer]
     
     User -->|Asks Question| UI
-    User -->|HTTP requests| API
-    UI -->|API / SSE stream| API
-    API -->|lifespan/workflow| NLP
+    User -->|HTTP API / SSE| API
+    UI -->|API Calls / SSE Stream| API
+    API -->|LangGraph Workflow| NLP
     
-    subgraph Fallback [LLM Fallback Chain]
+    subgraph Fallback [LLM Provider Fallback Chain]
         Groq[Groq: llama-3.3-70b-versatile]
         Gemini[Gemini: gemini-2.0-flash]
         Ollama[Ollama: Local llama3.2]
-        Groq -.->|if fails| Gemini
-        Gemini -.->|if fails| Ollama
+        Groq -.->|if unavailable| Gemini
+        Gemini -.->|if unavailable| Ollama
     end
     
-    NLP -->|Uses| Fallback
-    Fallback -->|Outputs PredicateExpression| NLP
-    NLP -->|Sends PredicateExpression| Exec
-    Exec -->|Safe parameterized lookup| DB
-    DB -->|Returns QueryResult rows| Exec
-    Exec -->|Sends QueryResult| Resp
-    Resp -->|Translates to NL| User
+    NLP -->|Queries| Fallback
+    Fallback -->|Returns PredicateExpression| NLP
+    NLP -->|Passes PredicateExpression| Exec
+    Exec -->|Safe Parameterized Filter| DB
+    DB -->|Returns QueryResult Rows| Exec
+    Exec -->|Passes QueryResult| Resp
+    Resp -->|Natural Language Answer| User
 ```
 
-### EAV Database Schema
-Everything is stored in three tables:
-- **`entities`**: Stores instances of customers, accounts, loans, bank information, interest rates, and database schema metadata.
-- **`attributes`**: Stores definitions of properties (e.g. `balance`, `interest_rate`, `swift_code`).
-- **`entity_values`**: Stores actual values associating an entity with an attribute.
+### Entity-Attribute-Value (EAV) Database Schema
+All domain data (customers, accounts, loans, bank info, interest rates, schema metadata) is stored flexibly using an EAV pattern across three primary tables:
+- **`entities`**: Unique entity instances (`customer_id`, `account_id`, `loan_id`, etc.).
+- **`attributes`**: Attribute definitions (`balance`, `interest_rate`, `swift_code`, `kyc_status`).
+- **`entity_values`**: Typed value mappings associating an entity with an attribute value.
+
+---
+
+## Key Features
+
+- 🛡️ **SQL Injection Protection**: Translates natural language strictly into validated Pydantic predicate structures instead of raw SQL code.
+- 🔄 **Multi-Provider LLM Fallback**: Automatic Chain-of-Responsibility fallback across Groq, Google Gemini, and local Ollama instances.
+- ⚡ **Real-Time SSE Streaming**: Async FastAPI streaming endpoint (`/api/v1/chat/stream`) sending live token updates and predicate metadata to clients.
+- 📊 **EAV Schema Introspection**: Built-in REST route (`/api/v1/schema`) for full dynamic database schema discovery with PII sensitivity flagging.
+- 🎨 **Modern Streamlit Demo UI**: Dark glassmorphism interface with chat session switching, live execution timing, predicate inspector, and database browser.
+- 🛠️ **Developer Tooling & Automation**: Fully managed Makefile automation for installation, seeding, testing, and dev environment launching.
 
 ---
 
@@ -57,16 +75,16 @@ Everything is stored in three tables:
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| **Language** | Python >= 3.14 | Runtime platform |
-| **API Framework** | FastAPI + Uvicorn | REST APIs + SSE streaming |
-| **Web UI** | Streamlit | Desktop-class demo application |
-| **Database** | SQLite + aiosqlite | Asynchronous local database |
-| **ORM** | SQLAlchemy 2.x (async) | Database schema and queries |
-| **Workflow Engine**| LangGraph | Orchestrator for conversation graphs |
-| **LLM Integration**| LangChain | LLM structured output and fallback chains |
-| **Validation** | Pydantic v2 | Schema validation & configuration |
-| **Logging** | Structlog | Structured developer logs |
-| **DX / Packaging** | uv | Lightning-fast dependency management |
+| **Language** | Python >= 3.14 | Core execution runtime |
+| **API Framework** | FastAPI + Uvicorn | High-performance REST APIs + SSE streaming |
+| **Web Interface** | Streamlit | Dark-themed interactive web UI |
+| **Database** | SQLite + aiosqlite | Asynchronous local relational datastore |
+| **ORM** | SQLAlchemy 2.x (async) | Async database session and schema modeling |
+| **Workflow Engine**| LangGraph | Stateful conversational graph orchestration |
+| **LLM Framework** | LangChain | Structured output parsing & provider integrations |
+| **Validation** | Pydantic v2 | Strict schema validation and settings |
+| **Logging** | Structlog | Structured JSON developer logging |
+| **Package Manager**| uv | Lightning-fast Python dependency management |
 
 ---
 
@@ -75,46 +93,45 @@ Everything is stored in three tables:
 ```
 predicate-sql-chat/
 ├── app/
-│   ├── main.py                     ← FastAPI app entrypoint + lifespan configuration
+│   ├── main.py                     ← FastAPI app entrypoint & lifespan management
 │   ├── api/
 │   │   └── v1/routes/
-│   │       ├── chat.py             ← API routes for chat execution (standard + streaming)
-│   │       ├── chats.py            ← API routes for chat session and message CRUD operations
-│   │       └── schema.py           ← API routes for EAV schema introspection
+│   │       ├── chat.py             ← API routes for chat execution (standard + SSE streaming)
+│   │       ├── chats.py            ← API routes for chat sessions and message history
+│   │       └── schema.py           ← API route for dynamic EAV schema introspection
 │   ├── core/
 │   │   ├── config.py               ← App settings loaded from .env via Pydantic
-│   │   ├── exceptions.py           ← Custom error hierarchy (PredicateSQLChatError, etc.)
-│   │   └── logging.py              ← Structured JSON log configurations
+│   │   ├── exceptions.py           ← Centralized custom error hierarchy
+│   │   └── logging.py              ← Structlog logging setup
 │   ├── db/
-│   │   ├── base.py                 ← Async engine and session factory
-│   │   ├── seed.py                 ← Seed EAV database with mock data
+│   │   ├── base.py                 ← Async SQLAlchemy engine and session factory
+│   │   ├── seed.py                 ← EAV database seeder with sample banking data
 │   │   └── models/
 │   │       ├── eav.py              ← Entity, Attribute, and EntityValue ORM models
-│   │       └── chat_history.py     ← ChatSession and ChatMessage ORM persistence models
+│   │       └── chat_history.py     ← ChatSession and ChatMessage persistence models
 │   ├── domain/
 │   │   ├── predicates.py           ← Pure domain models: PredicateExpression, FilterCondition
-│   │   └── specifications.py       ← Specification rules for table/column validations
+│   │   └── specifications.py       ← Specification rules for table and field validation
 │   ├── infrastructure/
 │   │   ├── llm/
 │   │   │   ├── base.py             ← LLMProvider Protocol interface definition
-│   │   │   ├── fallback_chain.py   ← Chain of Responsibility fallback chain implementation
+│   │   │   ├── fallback_chain.py   ← Chain of Responsibility fallback implementation
 │   │   │   ├── groq_provider.py    ← Groq LLM integration
 │   │   │   ├── gemini_provider.py  ← Gemini LLM integration
 │   │   │   └── ollama_provider.py  ← Local Ollama LLM integration
 │   │   └── repositories/
-│   │       ├── base.py             ← Base repository helpers
-│   │       ├── chat_history_repository.py ← Handles conversation session & message storage
-│   │       ├── eav_repository.py   ← EAV reading and schema operations
-│   │       ├── operator_dispatch.py← Dispatch map for execution filters (SQL + post-fetch)
-│   │       └── [entity]_repository.py ← Repositories for customers, accounts, loans, etc.
+│   │       ├── base.py             ← Base repository helper methods
+│   │       ├── chat_history_repository.py ← Conversation history persistence
+│   │       ├── eav_repository.py   ← EAV dataset query execution & schema fetching
+│   │       └── operator_dispatch.py← Dispatch map for execution comparison operators
 │   ├── schemas/
-│   │   └── chat.py                 ← API request/response schemas (ChatRequest, ChatResponse)
+│   │   └── chat.py                 ← API request/response Pydantic models
 │   └── application/
-│       ├── query_executor.py       ← Validates and runs PredicateExpressions against DB
-│       ├── use_cases.py            ← ChatUseCase coordinating workflow & persistence
+│       ├── query_executor.py       ← Validates and executes PredicateExpressions
+│       ├── use_cases.py            ← ChatUseCase coordinating execution & persistence
 │       └── workflow/
-│           ├── graph.py            ← LangGraph conversational state machine
-│           ├── nodes.py            ← Workflow nodes (parse, query, reply)
+│           ├── graph.py            ← LangGraph state machine configuration
+│           ├── nodes.py            ← Workflow node handlers (parse, query, reply)
 │           └── state.py            ← Conversational state dictionary schema
 ├── streamlit_app/                  
 │   ├── styles/
@@ -122,43 +139,42 @@ predicate-sql-chat/
 │   └── api_client.py               ← API connection client for Streamlit UI
 ├── tests/
 │   ├── unit/                       ← Unit tests for domain, use cases, and repositories
-│   └── integration/                ← Integration tests for complete API pipelines
+│   └── integration/                ← Integration tests for full API pipelines
 ├── chat.py                         ← CLI terminal chat loop wrapper
-├── streamlit_ui.py                 ← Main page runner for the Streamlit UI
-├── pyproject.toml                  ← Project configurations and lock versions
-├── Makefile                        ← Development automation command configurations
-└── .gitignore                      ← Tailored files and directories to ignore
+├── streamlit_ui.py                 ← Streamlit web interface entry point
+├── pyproject.toml                  ← Project dependencies and configuration
+├── Makefile                        ← Automation targets (install, dev, seed, test)
+└── .env.example                    ← Template environment configuration file
 ```
 
 ---
 
-## Quickstart
+## Quickstart Guide
 
-Follow these instructions to clone the repository and run both the FastAPI server and the Streamlit UI locally:
+Follow these steps to clone the repository and run the application locally:
 
 ### 1. Prerequisites
 - **Python 3.14+**
-- **uv** package manager installed (install via `curl -LsSf https://astral.sh/uv/install.sh | sh`)
-- **Ollama** running locally if using the local fallback model:
+- **uv** package manager (`curl -LsSf https://astral.sh/uv/install.sh | sh`)
+- *(Optional)* **Ollama** running locally if using local offline LLM fallback:
   ```bash
-  ollama pull nomic-embed-text
   ollama pull llama3.2
   ```
 
-### 2. Installation
-Clone the repository and install all dependencies:
+### 2. Clone & Install
+Clone the repository and install dependencies using `uv`:
 ```bash
-git clone https://github.com/your-username/predicate-sql-chat.git
+git clone https://github.com/KESHABWI/predicate-sql-chat.git
 cd predicate-sql-chat
 make install
 ```
 
-### 3. Configure Environment
-Copy `.env.example` to `.env`:
+### 3. Environment Configuration
+Copy the example environment file to `.env`:
 ```bash
 cp .env.example .env
 ```
-Open `.env` and fill in your keys (e.g. `GROQ_API_KEY`, `GEMINI_API_KEY`):
+Open `.env` and fill in your API keys:
 ```env
 APP_ENV=development
 LOG_LEVEL=INFO
@@ -172,127 +188,101 @@ GEMINI_MODEL=gemini-2.0-flash
 
 OLLAMA_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.2
-OLLAMA_EMBEDDING_MODEL=nomic-embed-text
 
-CHROMA_PERSIST_DIRECTORY=./chroma_db
-CHROMA_COLLECTION_NAME=banking_schema
+LLM_FALLBACK_ORDER=groq,gemini,ollama
+LLM_PROVIDER_TIMEOUT=30.0
 ```
 
-### 4. Create and Seed Database
-Reset the local database and populate EAV tables with sample records:
+### 4. Database Setup & Seeding
+Initialize and seed the SQLite database with mock banking records (customers, accounts, loans, interest rates, branches):
 ```bash
 make db-reset
 ```
 
-### 5. Launch Application
-Start the FastAPI backend and Streamlit UI together:
+### 5. Run the Application
+Launch both the FastAPI backend and the Streamlit UI simultaneously:
 ```bash
 make dev
 ```
-Once initialized:
-- **FastAPI API** will run at `http://localhost:8000` (docs available at `/docs`)
-- **Streamlit Demo UI** will open at `http://localhost:8501`
+
+Once running:
+- **FastAPI API Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Streamlit Demo UI**: [http://localhost:8501](http://localhost:8501)
+
+Alternatively, run individual components:
+- `make run` — Launch FastAPI backend server (`http://localhost:8000`)
+- `make ui` — Launch Streamlit UI (`http://localhost:8501`)
+- `make chat` — Launch interactive CLI terminal chat
 
 ---
 
-## Usage Examples
+## API Reference
 
-Below are typical questions the chatbot can answer, showing how they parse into validated predicates and execute:
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/chat` | `POST` | Process a natural language question and return a structured response with parsed predicates. |
+| `/api/v1/chat/stream` | `POST` | Process a question and stream Server-Sent Events (SSE) token by token. |
+| `/api/v1/chats` | `GET` | List all active conversation sessions. |
+| `/api/v1/chats/{session_id}/messages` | `GET` | Retrieve the chat message history for a given session. |
+| `/api/v1/schema` | `GET` | Retrieve database tables, column metadata, and PII sensitivity indicators. |
 
-### Example 1: Accounts list & balances
-- **Question**: "What is my account balance?"
-- **Predicate**:
+---
+
+## Query Examples & Predicate Structure
+
+### Example 1: Account Balance Query
+- **Natural Language Question**: *"Show all savings accounts"*
+- **Parsed Predicate Expression**:
   ```python
   PredicateExpression(
       table="accounts",
-      conditions=[],
-      select_fields=["account_number", "account_type", "current_balance"],
-      limit=20
+      conditions=[
+          FilterCondition(field="account_type", operator="eq", value="savings")
+      ],
+      select_fields=["account_number", "current_balance", "account_status"],
+      limit=10
   )
   ```
-- **Answer**: "You have one account with a balance above $50,000. Account Number: ACC-0003001, Account Type: checking, Current Balance: $450,000.00."
+- **Generated Answer**: *"You have 10 savings accounts. Account ACC-0001001 has a balance of NPR 580,000.00..."*
 
-### Example 2: Out of scope filtering
-- **Question**: "Do I have any active loans?"
-- **Predicate**:
+### Example 2: Loan Filtering Query
+- **Natural Language Question**: *"Do I have any active mortgage loans?"*
+- **Parsed Predicate Expression**:
   ```python
   PredicateExpression(
       table="loans",
       conditions=[
+          FilterCondition(field="loan_type", operator="eq", value="mortgage"),
           FilterCondition(field="loan_status", operator="eq", value="active")
       ],
-      select_fields=["loan_reference", "loan_type", "outstanding_balance", "loan_status"],
+      select_fields=["loan_reference", "outstanding_balance", "loan_status"],
       limit=10
   )
   ```
-- **Answer**: "You have one active loan: Mortgage (Ref: LN-0005001) with an outstanding balance of $237,500.00."
 
 ---
 
-## Development Workflow
+## Developer Automation (`Makefile`)
 
-Every developer workflow target has a short and memorable name in the `Makefile`.
+Every common developer task is accessible via short `make` targets:
 
-### Quality & Verifications
-Run the complete CI quality check:
 ```bash
-make check
+make install          # Install dependencies via uv sync
+make dev              # Run FastAPI backend + Streamlit UI concurrently
+make run              # Start FastAPI backend server with hot reload
+make ui               # Start Streamlit web UI
+make chat             # Start terminal CLI chat interface
+make seed             # Populate database with mock data
+make db-reset         # Recreate database tables and re-seed
+make test             # Run pytest test suite (24 tests)
+make test-unit        # Run unit tests only
+make test-integration # Run integration tests only
+make clean            # Remove pycache, temp files, and caches
+make help             # Display Makefile command summary
 ```
-This is a composite target that performs:
-1. **Linting** (`make lint` via Ruff)
-2. **Type Checking** (`make typecheck` via Mypy)
-3. **Tests** (`make test` via Pytest)
-
-You can run these separately:
-```bash
-make lint       # Run linter checks
-make format     # Auto-format files
-make typecheck  # Run strict static typing check
-make test       # Run all tests
-```
-
-### Adding a New LLM Provider
-To add a new LLM provider (e.g. Anthropic):
-1. **Create Provider Class**: Add a new file `app/infrastructure/llm/anthropic_provider.py`. Implement the `LLMProvider` Protocol. Ensure all provider exceptions are caught and wrapped in `ProviderUnavailableError`.
-2. **Register Provider**: Register your new provider in the FallbackChain factory class at `app/infrastructure/llm/fallback_chain.py`.
-3. **Environment Keys**: Add any new environment variables to `Settings` inside `app/core/config.py`.
-
-### Adding a New Operator
-To add support for a new query operator (e.g. `LIKE` or `BETWEEN`):
-1. **Extend Domain**: Add the operator representation to `ComparisonOperator` enum inside `app/domain/predicates.py`.
-2. **Register Dispatch Execution**: Register the operator's execution resolver (both SQL and Python post-fetch filters) inside `app/infrastructure/repositories/operator_dispatch.py`.
-
----
-
-## Environment Variables Reference
-
-| Variable | Purpose | Required? | Default |
-|---|---|---|---|
-| `APP_ENV` | Application environment profile (`development`, `production`) | Optional | `development` |
-| `LOG_LEVEL` | Application logging verbosity (`DEBUG`, `INFO`, `ERROR`) | Optional | `INFO` |
-| `DATABASE_URL` | SQLAlchemy SQLite database connection string | Optional | `sqlite+aiosqlite:///./banking.db` |
-| `GROQ_API_KEY` | API key to authentic Groq Cloud requests | Required | - |
-| `GROQ_MODEL` | Groq LLM model name identifier | Optional | `llama-3.3-70b-versatile` |
-| `GEMINI_API_KEY` | API key to authentic Google AI Studio requests | Required | - |
-| `GEMINI_MODEL` | Google Gemini model name identifier | Optional | `gemini-2.0-flash` |
-| `OLLAMA_URL` | Endpoint host URL for local Ollama server | Optional | `http://localhost:11434` |
-| `OLLAMA_MODEL` | Local Ollama LLM model name identifier | Optional | `llama3.2` |
-| `OLLAMA_EMBEDDING_MODEL` | Local Ollama embedding model identifier | Optional | `nomic-embed-text` |
-| `CHROMA_PERSIST_DIRECTORY` | Location to persist schema embedding data | Optional | `./chroma_db` |
-| `CHROMA_COLLECTION_NAME` | Schema RAG vector collection key | Optional | `banking_schema` |
-| `LLM_FALLBACK_ORDER` | Sequence of LLM providers to try in order | Optional | `groq,gemini,ollama` |
-| `LLM_PROVIDER_TIMEOUT` | Time limit in seconds before a provider fails | Optional | `30.0` |
-
----
-
-## Limitations / Known Tradeoffs
-
-1. **Python Post-Fetch Filtering**: For tables like `customers`, `accounts`, and `loans`, data is fetched and reconstructed from EAV format into flat structures, and filtering is applied in Python memory (post-fetch). This is simple and extensible for dynamic schema columns but scales poorly with millions of rows compared to native indexes.
-2. **Demo-Grade Streamlit UI**: Streamlit is utilized to showcase interactive chat sessions and schema introspection. It is designed for demos and rapid validation. A custom Next.js frontend is recommended for consumer-grade production applications.
-3. **SQLite Single-Node Datastore**: SQLite handles storage in a local file. It is extremely fast for local testing and read-heavy workloads but does not support horizontally distributed deployments or concurrent write lock scaling.
 
 ---
 
 ## License
 
-This project is licensed under the terms of the MIT license.
+Distributed under the MIT License. See `LICENSE` for more information.

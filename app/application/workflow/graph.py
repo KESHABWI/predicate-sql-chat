@@ -58,21 +58,21 @@ def build_chat_graph(
     graph = StateGraph(ChatState)
 
     # Register nodes (closures carry their dependencies)
-    graph.add_node("load_schema",        make_load_schema_node(eav_repo))
-    graph.add_node("parse_predicate",    make_parse_predicate_node(llm_provider))
+    graph.add_node("load_schema", make_load_schema_node(eav_repo))
+    graph.add_node("parse_predicate", make_parse_predicate_node(llm_provider))
     graph.add_node("validate_predicate", make_validate_predicate_node())
-    graph.add_node("execute_query",      make_execute_query_node(query_executor))
-    graph.add_node("generate_response",  make_generate_response_node(llm_provider))
+    graph.add_node("execute_query", make_execute_query_node(query_executor))
+    graph.add_node("generate_response", make_generate_response_node(llm_provider))
 
     # Entry point
     graph.set_entry_point("load_schema")
 
     # Conditional edges: any node that sets state["error"] routes to END
     for from_node, to_node in [
-        ("load_schema",        "parse_predicate"),
-        ("parse_predicate",    "validate_predicate"),
+        ("load_schema", "parse_predicate"),
+        ("parse_predicate", "validate_predicate"),
         ("validate_predicate", "execute_query"),
-        ("execute_query",      "generate_response"),
+        ("execute_query", "generate_response"),
     ]:
         graph.add_conditional_edges(
             from_node,

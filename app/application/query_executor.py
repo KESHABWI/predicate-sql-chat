@@ -31,10 +31,10 @@ logger = get_logger(__name__)
 # Dispatch map: predicate.table → repository instance.
 # To add a new table, add one entry here + create the repository.
 _TABLE_REPOSITORY_MAP: dict[str, BaseEAVRepository] = {
-    "entities":  EntityRepository(),
-    "accounts":  AccountRepository(),
+    "entities": EntityRepository(),
+    "accounts": AccountRepository(),
     "customers": CustomerRepository(),
-    "loans":     LoanRepository(),
+    "loans": LoanRepository(),
 }
 
 

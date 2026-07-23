@@ -53,11 +53,13 @@ class EAVReader:
         output = []
         for entity in entities:
             attributes = await self._get_attribute_values(session, entity)
-            output.append({
-                "entity_name": entity.entity_name,
-                "entity_type": entity.entity_type,
-                "attributes": attributes,
-            })
+            output.append(
+                {
+                    "entity_name": entity.entity_name,
+                    "entity_type": entity.entity_type,
+                    "attributes": attributes,
+                }
+            )
 
         logger.info("entities_fetched", entity_type=entity_type, count=len(output))
         return output
@@ -102,9 +104,7 @@ class EAVReader:
     ) -> list[dict]:
         """Get all columns for a given table name."""
         attr_result = await session.execute(
-            select(Attribute).where(
-                Attribute.attribute_name == "column_belongs_to"
-            )
+            select(Attribute).where(Attribute.attribute_name == "column_belongs_to")
         )
         belongs_to_attr = attr_result.scalar_one_or_none()
         if belongs_to_attr is None:
@@ -146,8 +146,7 @@ class EAVReader:
         else:
             tables = await self.get_entities_by_type(session, "table")
             table_names = [
-                t["attributes"].get("table_name", t["entity_name"])
-                for t in tables
+                t["attributes"].get("table_name", t["entity_name"]) for t in tables
             ]
 
         lines = []
@@ -157,7 +156,7 @@ class EAVReader:
             if columns:
                 lines.append("  COLUMNS:")
                 for col in columns:
-                    col_name  = col.get("column_name", "unknown")
+                    col_name = col.get("column_name", "unknown")
                     data_type = col.get("data_type", "unknown")
                     flags = []
                     if col.get("is_primary_key"):
@@ -199,9 +198,7 @@ class EAVReader:
         if entity is None:
             return None
 
-        return await self.get_attribute_value(
-            session, entity.entity_name, "maps_to"
-        )
+        return await self.get_attribute_value(session, entity.entity_name, "maps_to")
 
     async def get_predicate(
         self,
@@ -239,9 +236,7 @@ class EAVReader:
 
         return attributes
 
-    def _extract_value(
-        self, entity_value: EntityValue
-    ) -> str | float | bool | None:
+    def _extract_value(self, entity_value: EntityValue) -> str | float | bool | None:
         """Return the populated value from an EntityValue row."""
         if entity_value.string_value is not None:
             return entity_value.string_value
