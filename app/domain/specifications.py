@@ -34,7 +34,7 @@ _SQL_INJECTION_PATTERN = re.compile(
 )
 
 ALLOWED_TABLES: frozenset[str] = frozenset(
-    {"customers", "accounts", "loans", "entities"}
+    {"customers", "accounts", "loans", "entities", "graph"}
 )
 
 # Fields that must never appear in select_fields regardless of user intent.
@@ -115,7 +115,7 @@ class NotSpecification(Specification[T]):
 
 
 class AllowedTableSpec(Specification[PredicateExpression]):
-    """Target table must be one of the four valid logical tables."""
+    """Target table must be one of the valid logical tables (or 'graph')."""
 
     def is_satisfied_by(self, candidate: PredicateExpression) -> bool:
         return candidate.table in ALLOWED_TABLES
@@ -142,6 +142,16 @@ class NoRawSQLTokensSpec(Specification[PredicateExpression]):
                 for v in cond.value:
                     if isinstance(v, str) and _SQL_INJECTION_PATTERN.search(v):
                         return False
+        if candidate.aggregate and _SQL_INJECTION_PATTERN.search(candidate.aggregate.field):
+            return False
+        if candidate.joins:
+            for j in candidate.joins:
+                if _SQL_INJECTION_PATTERN.search(j.target_table) or _SQL_INJECTION_PATTERN.search(j.on_field) or _SQL_INJECTION_PATTERN.search(j.foreign_field):
+                    return False
+        if candidate.graph_path:
+            for hop in candidate.graph_path:
+                if _SQL_INJECTION_PATTERN.search(hop.source_entity) or _SQL_INJECTION_PATTERN.search(hop.relationship) or _SQL_INJECTION_PATTERN.search(hop.target_entity):
+                    return False
         return True
 
     def reason(self, candidate: PredicateExpression) -> str:

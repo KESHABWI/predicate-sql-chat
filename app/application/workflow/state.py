@@ -26,6 +26,7 @@ class ChatState(TypedDict, total=False):
 
     # Populated by load_schema_node
     schema_description: str
+    kg_schema: Optional[dict]
 
     # Populated by parse_predicate_node
     predicate: Optional[PredicateExpression]
@@ -35,6 +36,10 @@ class ChatState(TypedDict, total=False):
 
     # Populated by generate_response_node
     answer: str
+
+    # State tracking for Reflexive Self-Correction
+    retry_count: int
+    last_error: Optional[str]
 
     # Set by any node to signal early termination.
     # The router checks this after each node.

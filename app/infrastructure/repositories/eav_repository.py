@@ -9,6 +9,7 @@ Replaces the old app/services/eav_reader.py with a typed repository that:
 
 from __future__ import annotations
 
+from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,6 +63,37 @@ class EAVRepository(BaseEAVRepository):
             lines.append("")
 
         return "\n".join(lines)
+
+    async def get_knowledge_graph_schema(
+        self,
+        session: AsyncSession,
+    ) -> dict[str, Any]:
+        """Fetch nodes (entity tables) and edges (relationships) for Schema Graph RAG."""
+        tables = await self.get_entities_by_type(session, "table")
+        nodes = []
+        edges = []
+
+        for tbl in tables:
+            tbl_name = tbl["attributes"].get("table_name", tbl["entity_name"])
+            columns = await self._get_table_columns(session, tbl_name)
+            nodes.append({
+                "id": tbl_name,
+                "label": tbl_name.capitalize(),
+                "columns": [c.get("column_name") for c in columns if c.get("column_name")],
+            })
+            for col in columns:
+                if col.get("is_foreign_key"):
+                    col_name = col.get("column_name", "")
+                    target = col_name.replace("belongs_to_", "").replace("_id", "")
+                    if target in ("customer", "account", "loan", "branch"):
+                        target_plural = target + "s" if not target.endswith("s") else target
+                        edges.append({
+                            "source": tbl_name,
+                            "target": target_plural,
+                            "relationship": f"FK ({col_name})",
+                        })
+
+        return {"nodes": nodes, "edges": edges}
 
     async def get_entities_by_type(
         self,

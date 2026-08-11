@@ -25,6 +25,7 @@ from app.infrastructure.repositories.base import BaseEAVRepository
 from app.infrastructure.repositories.customer_repository import CustomerRepository
 from app.infrastructure.repositories.entity_repository import EntityRepository
 from app.infrastructure.repositories.loan_repository import LoanRepository
+from app.infrastructure.repositories.kg_repository import KnowledgeGraphRepository
 
 logger = get_logger(__name__)
 
@@ -35,6 +36,7 @@ _TABLE_REPOSITORY_MAP: dict[str, BaseEAVRepository] = {
     "accounts": AccountRepository(),
     "customers": CustomerRepository(),
     "loans": LoanRepository(),
+    "graph": KnowledgeGraphRepository(),
 }
 
 
@@ -70,7 +72,11 @@ class QueryExecutorService:
             reason = PREDICATE_VALID_SPEC.reason(predicate)
             raise QueryExecutionError(f"Invalid predicate: {reason}")
 
-        repo = _TABLE_REPOSITORY_MAP.get(predicate.table)
+        if predicate.graph_path:
+            repo = _TABLE_REPOSITORY_MAP["graph"]
+        else:
+            repo = _TABLE_REPOSITORY_MAP.get(predicate.table)
+
         if repo is None:
             raise QueryExecutionError(
                 f"No repository registered for table '{predicate.table}'. "
@@ -79,6 +85,8 @@ class QueryExecutorService:
 
         try:
             rows = await repo.get_by_predicate(predicate, session)
+            if predicate.aggregate and not isinstance(repo, KnowledgeGraphRepository):
+                rows = KnowledgeGraphRepository()._apply_aggregate(rows, predicate)
         except Exception as exc:
             raise QueryExecutionError(
                 f"Repository failed for table '{predicate.table}'",

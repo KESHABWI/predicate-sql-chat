@@ -52,13 +52,14 @@ def _get_session(config: RunnableConfig) -> AsyncSession:
 def make_load_schema_node(
     eav_repo: EAVRepository,
 ) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
-    """Returns a node that loads the EAV schema description."""
+    """Returns a node that loads the EAV schema description and Knowledge Graph schema."""
 
     async def load_schema_node(state: ChatState, config: RunnableConfig) -> dict:
         session = _get_session(config)
         try:
             schema = await eav_repo.get_schema_description(session)
-            return {"schema_description": schema}
+            kg_schema = await eav_repo.get_knowledge_graph_schema(session)
+            return {"schema_description": schema, "kg_schema": kg_schema}
         except Exception as exc:
             logger.error("load_schema_node_failed", error=str(exc))
             return {"error": f"Failed to load schema: {exc}"}
@@ -74,15 +75,22 @@ def make_parse_predicate_node(
     async def parse_predicate_node(state: ChatState, config: RunnableConfig) -> dict:
         question = state.get("question", "")
         schema = state.get("schema_description", "")
+        last_error = state.get("last_error")
 
         if not schema:
             return {"error": "Schema description is empty — cannot parse predicate."}
 
+        # Inject error feedback if retrying
+        prompt_schema = schema
+        if last_error:
+            prompt_schema += f"\n\n[SELF-CORRECTION FEEDBACK]: Previous predicate failed with error: '{last_error}'. Please adjust field names, table, or conditions to be compatible with the schema."
+
         try:
-            predicate = await llm_provider.generate_predicate(question, schema)
+            predicate = await llm_provider.generate_predicate(question, prompt_schema)
             logger.info(
                 "parse_predicate_node_complete",
                 has_predicate=predicate is not None,
+                is_retry=bool(last_error),
             )
             return {"predicate": predicate}
         except NoValidProviderError as exc:
@@ -111,7 +119,7 @@ def make_validate_predicate_node() -> Callable[
             reason = PREDICATE_VALID_SPEC.reason(predicate)
             logger.warning("validate_predicate_node_failed", reason=reason)
             return {
-                "error": f"Predicate validation failed: {reason}",
+                "last_error": f"Predicate validation failed: {reason}",
                 "predicate": None,
             }
 
@@ -139,12 +147,28 @@ def make_execute_query_node(
                 "execute_query_node_complete",
                 row_count=query_result.row_count,
             )
-            return {"query_result": query_result}
+            return {"query_result": query_result, "last_error": None}
         except QueryExecutionError as exc:
             logger.error("execute_query_node_failed", error=str(exc))
-            return {"error": str(exc), "query_result": None}
+            return {"last_error": str(exc), "query_result": None}
 
     return execute_query_node
+
+
+def make_reflect_and_retry_node() -> Callable[
+    [ChatState, RunnableConfig], Awaitable[dict]
+]:
+    """Returns a node that increments retry count and prepares self-correction state."""
+
+    async def reflect_and_retry_node(
+        state: ChatState,
+        config: RunnableConfig,  # noqa: ARG001
+    ) -> dict:
+        current_retries = state.get("retry_count", 0)
+        logger.info("reflect_and_retry_triggered", retry_count=current_retries + 1)
+        return {"retry_count": current_retries + 1}
+
+    return reflect_and_retry_node
 
 
 def make_generate_response_node(

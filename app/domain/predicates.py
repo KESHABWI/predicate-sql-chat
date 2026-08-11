@@ -39,6 +39,40 @@ class LogicalOperator(str, enum.Enum):
     OR = "or"
 
 
+class AggregateFunction(str, enum.Enum):
+    COUNT = "count"
+    SUM = "sum"
+    AVG = "avg"
+    MIN = "min"
+    MAX = "max"
+
+
+class AggregateExpression(BaseModel):
+    """An aggregate operation applied to a field (e.g. SUM(balance), COUNT(customer_id))."""
+
+    function: AggregateFunction
+    field: str
+    alias: str | None = None
+
+
+class JoinCondition(BaseModel):
+    """Relational join condition between entities/tables."""
+
+    target_table: str
+    on_field: str
+    foreign_field: str
+    join_type: str = "inner"
+
+
+class GraphTraversal(BaseModel):
+    """A single hop in a Knowledge Graph relationship path."""
+
+    source_entity: str
+    relationship: str
+    target_entity: str
+    conditions: list[FilterCondition] = Field(default_factory=list)
+
+
 class FilterCondition(BaseModel):
     """A single filter condition applied to a field."""
 
@@ -52,7 +86,7 @@ class PredicateExpression(BaseModel):
     The structured query generated from a natural language question.
 
     This is what the LLM outputs (via infrastructure adapters).
-    The application layer translates it into safe SQLAlchemy queries.
+    The application layer translates it into safe database queries or graph traversals.
     """
 
     table: str
@@ -62,9 +96,17 @@ class PredicateExpression(BaseModel):
     order_by: str | None = None
     limit: int | None = Field(default=20, ge=1, le=100)
 
+    # Advanced Predicate Extensions
+    aggregate: AggregateExpression | None = None
+    group_by: list[str] | None = None
+    having: list[FilterCondition] | None = None
+    joins: list[JoinCondition] | None = Field(default_factory=list)
+    graph_path: list[GraphTraversal] | None = Field(default_factory=list)
+
 
 class QueryResult(BaseModel):
     """Result of executing a predicate against the database."""
 
     rows: list[dict]
     row_count: int
+
