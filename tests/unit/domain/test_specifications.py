@@ -67,6 +67,19 @@ def test_no_raw_sql_tokens_spec():
     )
     assert spec.is_satisfied_by(pred) is False
 
+    # SQL Injection in order_by
+    pred = PredicateExpression(
+        table="customers",
+        order_by="name; DROP TABLE customers;",
+    )
+    assert spec.is_satisfied_by(pred) is False
+
+    # SQL Injection in table
+    pred = PredicateExpression(
+        table="customers; DELETE FROM customers",
+    )
+    assert spec.is_satisfied_by(pred) is False
+
 
 def test_no_banned_fields_spec():
     spec = NoBannedFieldsSpec()

@@ -74,6 +74,7 @@ class ChatMessage(Base):
 
     __table_args__ = (
         Index("ix_chat_messages_session_created", "session_id", "created_at"),
+        Index("ix_chat_messages_role", "role"),
     )
 
     def __repr__(self) -> str:

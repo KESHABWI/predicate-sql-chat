@@ -47,7 +47,7 @@ class KnowledgeGraphRepository(BaseEAVRepository):
                 select(Entity).where(Entity.entity_type == predicate.table)
             )
             entities = result.scalars().all()
-            rows = [await self._reconstruct_row(session, e) for e in entities]
+            rows = await self._reconstruct_rows_batch(session, entities)
 
         # Filter by top-level conditions if specified
         if predicate.conditions:
@@ -96,9 +96,7 @@ class KnowledgeGraphRepository(BaseEAVRepository):
         )
         current_entities = start_result.scalars().all()
 
-        current_rows = [
-            await self._reconstruct_row(session, e) for e in current_entities
-        ]
+        current_rows = await self._reconstruct_rows_batch(session, current_entities)
         if first_hop.conditions:
             current_rows = self._apply_conditions(
                 current_rows, first_hop.conditions, first_hop.conditions[0].operator if hasattr(first_hop.conditions[0], 'operator') else None  # type: ignore
@@ -112,9 +110,7 @@ class KnowledgeGraphRepository(BaseEAVRepository):
                 select(Entity).where(Entity.entity_type.in_(target_types))
             )
             target_entities = target_result.scalars().all()
-            target_rows = [
-                await self._reconstruct_row(session, e) for e in target_entities
-            ]
+            target_rows = await self._reconstruct_rows_batch(session, target_entities)
 
             # Match relationships (e.g. belongs_to_customer, belongs_to_account, customer_id)
             for src in current_rows:

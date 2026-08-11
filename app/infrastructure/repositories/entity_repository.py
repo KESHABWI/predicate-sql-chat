@@ -72,19 +72,12 @@ class EntityRepository(BaseEAVRepository):
         result = await session.execute(query)
         entities = result.scalars().all()
 
-        enriched_rows: list[dict[str, Any]] = []
-        for entity in entities:
-            row: dict[str, Any] = {
-                "entity_name": entity.entity_name,
-                "entity_type": entity.entity_type,
-            }
-            attr_values = await self._get_entity_attributes(session, entity)
-            row.update(attr_values)
-
-            if predicate.select_fields:
-                row = {k: v for k, v in row.items() if k in predicate.select_fields}
-
-            enriched_rows.append(row)
+        enriched_rows = await self._reconstruct_rows_batch(session, entities)
+        if predicate.select_fields:
+            enriched_rows = [
+                {k: v for k, v in row.items() if k in predicate.select_fields}
+                for row in enriched_rows
+            ]
 
         logger.info(
             "entity_repository_query_complete",

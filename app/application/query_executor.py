@@ -46,6 +46,16 @@ class QueryExecutorService:
     execution to the correct repository — no if/elif chains.
     """
 
+    def __init__(self, repositories: dict[str, BaseEAVRepository] | None = None) -> None:
+        self._repositories = repositories or {
+            "entities": EntityRepository(),
+            "accounts": AccountRepository(),
+            "customers": CustomerRepository(),
+            "loans": LoanRepository(),
+            "graph": KnowledgeGraphRepository(),
+        }
+        self._kg_repo = self._repositories.get("graph") or KnowledgeGraphRepository()
+
     async def execute(
         self,
         predicate: PredicateExpression,
@@ -73,20 +83,20 @@ class QueryExecutorService:
             raise QueryExecutionError(f"Invalid predicate: {reason}")
 
         if predicate.graph_path:
-            repo = _TABLE_REPOSITORY_MAP["graph"]
+            repo = self._repositories.get("graph")
         else:
-            repo = _TABLE_REPOSITORY_MAP.get(predicate.table)
+            repo = self._repositories.get(predicate.table)
 
         if repo is None:
             raise QueryExecutionError(
                 f"No repository registered for table '{predicate.table}'. "
-                f"Known tables: {sorted(_TABLE_REPOSITORY_MAP)}"
+                f"Known tables: {sorted(self._repositories)}"
             )
 
         try:
             rows = await repo.get_by_predicate(predicate, session)
             if predicate.aggregate and not isinstance(repo, KnowledgeGraphRepository):
-                rows = KnowledgeGraphRepository()._apply_aggregate(rows, predicate)
+                rows = self._kg_repo._apply_aggregate(rows, predicate)
         except Exception as exc:
             raise QueryExecutionError(
                 f"Repository failed for table '{predicate.table}'",

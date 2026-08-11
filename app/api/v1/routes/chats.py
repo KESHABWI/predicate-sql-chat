@@ -12,7 +12,11 @@ from app.infrastructure.repositories.chat_history_repository import (
 from app.core.exceptions import RepositoryError
 
 router = APIRouter(prefix="/chats", tags=["Chat History"])
-repo = ChatHistoryRepository()
+
+
+def get_chat_history_repo() -> ChatHistoryRepository:
+    """Dependency provider for ChatHistoryRepository."""
+    return ChatHistoryRepository()
 
 
 # ── Pydantic Schemas ───────────────────────────────────────────────────────
@@ -53,6 +57,7 @@ class ChatMessageResponse(BaseModel):
 @router.get("", response_model=list[ChatSessionResponse])
 async def list_chat_sessions(
     session: AsyncSession = Depends(get_async_session),
+    repo: ChatHistoryRepository = Depends(get_chat_history_repo),
 ):
     """List all persisted chat sessions sorted by creation time (newest first)."""
     try:
@@ -60,7 +65,7 @@ async def list_chat_sessions(
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(exc),
+            detail="Failed to list chat sessions.",
         ) from exc
 
 
@@ -70,6 +75,7 @@ async def list_chat_sessions(
 async def create_chat_session(
     request: ChatSessionCreate,
     session: AsyncSession = Depends(get_async_session),
+    repo: ChatHistoryRepository = Depends(get_chat_history_repo),
 ):
     """Create a new chat session with a specified ID and title."""
     try:
@@ -88,7 +94,7 @@ async def create_chat_session(
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(exc),
+            detail="Failed to create chat session.",
         ) from exc
 
 
@@ -97,6 +103,7 @@ async def rename_chat_session(
     session_id: uuid.UUID,
     request: ChatSessionRename,
     session: AsyncSession = Depends(get_async_session),
+    repo: ChatHistoryRepository = Depends(get_chat_history_repo),
 ):
     """Rename a chat session."""
     try:
@@ -110,7 +117,7 @@ async def rename_chat_session(
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(exc),
+            detail="Failed to rename chat session.",
         ) from exc
 
 
@@ -118,6 +125,7 @@ async def rename_chat_session(
 async def delete_chat_session(
     session_id: uuid.UUID,
     session: AsyncSession = Depends(get_async_session),
+    repo: ChatHistoryRepository = Depends(get_chat_history_repo),
 ):
     """Delete a chat session and all its associated messages."""
     try:
@@ -131,7 +139,7 @@ async def delete_chat_session(
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(exc),
+            detail="Failed to delete chat session.",
         ) from exc
 
 
@@ -139,6 +147,7 @@ async def delete_chat_session(
 async def get_chat_messages(
     session_id: uuid.UUID,
     session: AsyncSession = Depends(get_async_session),
+    repo: ChatHistoryRepository = Depends(get_chat_history_repo),
 ):
     """Get all messages associated with a chat session in chronological order."""
     try:
@@ -152,5 +161,5 @@ async def get_chat_messages(
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(exc),
+            detail="Failed to get chat messages.",
         ) from exc

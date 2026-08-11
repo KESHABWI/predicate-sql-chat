@@ -58,44 +58,68 @@ class BaseEAVRepository(ABC):
             for entity_value, attribute in rows
         }
 
+    async def _reconstruct_rows_batch(
+        self,
+        session: AsyncSession,
+        entities: Sequence[Entity],
+    ) -> list[dict[str, Any]]:
+        """Build flat dicts for multiple entities using a single batch query to eliminate N+1 overhead."""
+        if not entities:
+            return []
+
+        entity_ids = [e.entity_id for e in entities]
+        result = await session.execute(
+            select(EntityValue, Attribute)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(EntityValue.entity_id.in_(entity_ids))
+        )
+        rows_data = result.all()
+
+        attrs_by_entity: dict[uuid.UUID, dict[str, Any]] = {}
+        for entity_value, attribute in rows_data:
+            if entity_value.entity_id not in attrs_by_entity:
+                attrs_by_entity[entity_value.entity_id] = {}
+            attrs_by_entity[entity_value.entity_id][attribute.attribute_name] = (
+                self._extract_value(entity_value)
+            )
+
+        reconstructed: list[dict[str, Any]] = []
+        for entity in entities:
+            attr_values = attrs_by_entity.get(entity.entity_id, {})
+            row: dict[str, Any] = {
+                "entity_id": str(entity.entity_id),
+                "entity_name": entity.entity_name,
+                "entity_type": entity.entity_type,
+                # Common display name aliases
+                "full_name": entity.entity_name,
+                "name": entity.entity_name,
+                **attr_values,
+            }
+
+            # Add primary key and foreign key aliases based on entity type
+            if entity.entity_type == "customer":
+                row["customer_id"] = str(entity.entity_id)
+            elif entity.entity_type == "account":
+                row["account_id"] = str(entity.entity_id)
+                if "belongs_to_customer" in attr_values:
+                    row["customer_id"] = attr_values["belongs_to_customer"]
+            elif entity.entity_type == "loan":
+                row["loan_id"] = str(entity.entity_id)
+                if "belongs_to_account" in attr_values:
+                    row["account_id"] = attr_values["belongs_to_account"]
+
+            reconstructed.append(row)
+
+        return reconstructed
+
     async def _reconstruct_row(
         self,
         session: AsyncSession,
         entity: Entity,
     ) -> dict[str, Any]:
-        """Build a flat dict from an entity and all its EAV attribute values.
-
-        Exposes entity fields and EAV relations under logical relational aliases
-        matching the column metadata so the LLM-generated predicate filters and
-        select_fields match perfectly.
-        """
-        attr_values = await self._get_entity_attributes(session, entity)
-
-        row = {
-            "entity_id": str(entity.entity_id),
-            "entity_name": entity.entity_name,
-            "entity_type": entity.entity_type,
-            # Common display name aliases
-            "full_name": entity.entity_name,
-            "name": entity.entity_name,
-            **attr_values,
-        }
-
-        # Add primary key and foreign key aliases based on entity type
-        if entity.entity_type == "customer":
-            row["customer_id"] = str(entity.entity_id)
-        elif entity.entity_type == "account":
-            row["account_id"] = str(entity.entity_id)
-            # Alias foreign key: belongs_to_customer -> customer_id
-            if "belongs_to_customer" in attr_values:
-                row["customer_id"] = attr_values["belongs_to_customer"]
-        elif entity.entity_type == "loan":
-            row["loan_id"] = str(entity.entity_id)
-            # Alias foreign key: belongs_to_account -> account_id
-            if "belongs_to_account" in attr_values:
-                row["account_id"] = attr_values["belongs_to_account"]
-
-        return row
+        """Build a flat dict from an entity and all its EAV attribute values."""
+        rows = await self._reconstruct_rows_batch(session, [entity])
+        return rows[0] if rows else {}
 
     def _apply_conditions(
         self,

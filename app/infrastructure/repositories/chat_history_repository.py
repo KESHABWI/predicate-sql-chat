@@ -110,6 +110,10 @@ class ChatHistoryRepository:
         content: str,
     ) -> ChatMessage:
         """Save a message associated with a chat session."""
+        allowed_roles = {"user", "assistant", "system"}
+        if role.lower() not in allowed_roles:
+            raise ValueError(f"Invalid role '{role}'. Must be one of {sorted(allowed_roles)}.")
+
         try:
             # First, check if session exists. If not, auto-create it with a default title.
             chat_sess = await self.get_session(session, session_id)
@@ -117,7 +121,7 @@ class ChatHistoryRepository:
                 title = content[:30] + "..." if len(content) > 30 else content
                 await self.create_session(session, session_id, title)
 
-            msg = ChatMessage(session_id=session_id, role=role, content=content)
+            msg = ChatMessage(session_id=session_id, role=role.lower(), content=content)
             session.add(msg)
             await session.commit()
             logger.debug("chat_message_created", session_id=str(session_id), role=role)

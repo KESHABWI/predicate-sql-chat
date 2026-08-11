@@ -131,6 +131,10 @@ class NoRawSQLTokensSpec(Specification[PredicateExpression]):
     """Field names and values must not contain raw SQL keywords (injection guard)."""
 
     def is_satisfied_by(self, candidate: PredicateExpression) -> bool:
+        if candidate.table and _SQL_INJECTION_PATTERN.search(candidate.table):
+            return False
+        if candidate.order_by and _SQL_INJECTION_PATTERN.search(candidate.order_by):
+            return False
         for cond in candidate.conditions:
             if _SQL_INJECTION_PATTERN.search(cond.field):
                 return False
@@ -155,7 +159,7 @@ class NoRawSQLTokensSpec(Specification[PredicateExpression]):
         return True
 
     def reason(self, candidate: PredicateExpression) -> str:
-        return "Predicate contains SQL injection tokens in field or value"
+        return "Predicate contains SQL injection tokens in field, order_by, or value"
 
 
 class NoBannedFieldsSpec(Specification[PredicateExpression]):

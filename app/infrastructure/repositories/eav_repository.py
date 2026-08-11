@@ -106,16 +106,16 @@ class EAVRepository(BaseEAVRepository):
         )
         entities = result.scalars().all()
 
-        output = []
-        for entity in entities:
-            attributes = await self._get_entity_attributes(session, entity)
-            output.append(
-                {
-                    "entity_name": entity.entity_name,
-                    "entity_type": entity.entity_type,
-                    "attributes": attributes,
-                }
-            )
+        reconstructed = await self._reconstruct_rows_batch(session, entities)
+        reserved_keys = {"entity_id", "entity_name", "entity_type", "full_name", "name", "customer_id", "account_id", "loan_id"}
+        output = [
+            {
+                "entity_name": row["entity_name"],
+                "entity_type": row["entity_type"],
+                "attributes": {k: v for k, v in row.items() if k not in reserved_keys},
+            }
+            for row in reconstructed
+        ]
 
         logger.info("entities_fetched", entity_type=entity_type, count=len(output))
         return output
@@ -170,19 +170,24 @@ class EAVRepository(BaseEAVRepository):
         )
         column_values = value_result.scalars().all()
 
-        columns = []
-        for col_value in column_values:
-            entity_result = await session.execute(
-                select(Entity).where(
-                    Entity.entity_id == col_value.entity_id,
-                    Entity.entity_type == "column",
-                )
+        col_entity_ids = [cv.entity_id for cv in column_values]
+        if not col_entity_ids:
+            return []
+
+        entity_result = await session.execute(
+            select(Entity).where(
+                Entity.entity_id.in_(col_entity_ids),
+                Entity.entity_type == "column",
             )
-            entity = entity_result.scalar_one_or_none()
-            if entity is None:
-                continue
-            attributes = await self._get_entity_attributes(session, entity)
-            columns.append(attributes)
+        )
+        col_entities = entity_result.scalars().all()
+        reconstructed = await self._reconstruct_rows_batch(session, col_entities)
+        reserved_keys = {"entity_id", "entity_name", "entity_type", "full_name", "name", "customer_id", "account_id", "loan_id"}
+
+        columns = [
+            {k: v for k, v in row.items() if k not in reserved_keys}
+            for row in reconstructed
+        ]
 
         return columns
 

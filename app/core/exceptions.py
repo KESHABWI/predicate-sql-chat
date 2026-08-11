@@ -28,10 +28,7 @@ class ProviderUnavailableError(PredicateSQLChatError):
         provider_name: str,
         cause: Exception | None = None,
     ) -> None:
-        msg = f"LLM provider '{provider_name}' is unavailable"
-        if cause:
-            msg += f": {cause}"
-        super().__init__(msg)
+        super().__init__(f"LLM provider '{provider_name}' is unavailable.")
         self.provider_name = provider_name
         self.cause = cause
 
@@ -50,10 +47,7 @@ class QueryExecutionError(PredicateSQLChatError):
     """Raised when a predicate cannot be translated or executed against the DB."""
 
     def __init__(self, detail: str, cause: Exception | None = None) -> None:
-        msg = f"Query execution error: {detail}"
-        if cause:
-            msg += f" — caused by: {cause}"
-        super().__init__(msg)
+        super().__init__(f"Query execution error: {detail}")
         self.detail = detail
         self.cause = cause
 
@@ -62,9 +56,6 @@ class RepositoryError(PredicateSQLChatError):
     """Raised on unexpected database-level errors inside a repository."""
 
     def __init__(self, detail: str, cause: Exception | None = None) -> None:
-        msg = f"Repository error: {detail}"
-        if cause:
-            msg += f" — caused by: {cause}"
-        super().__init__(msg)
+        super().__init__(f"Repository error: {detail}")
         self.detail = detail
         self.cause = cause
