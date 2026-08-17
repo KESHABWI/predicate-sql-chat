@@ -9,6 +9,7 @@ Replaces the old app/services/eav_reader.py with a typed repository that:
 
 from __future__ import annotations
 
+from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +64,37 @@ class EAVRepository(BaseEAVRepository):
 
         return "\n".join(lines)
 
+    async def get_knowledge_graph_schema(
+        self,
+        session: AsyncSession,
+    ) -> dict[str, Any]:
+        """Fetch nodes (entity tables) and edges (relationships) for Schema Graph RAG."""
+        tables = await self.get_entities_by_type(session, "table")
+        nodes = []
+        edges = []
+
+        for tbl in tables:
+            tbl_name = tbl["attributes"].get("table_name", tbl["entity_name"])
+            columns = await self._get_table_columns(session, tbl_name)
+            nodes.append({
+                "id": tbl_name,
+                "label": tbl_name.capitalize(),
+                "columns": [c.get("column_name") for c in columns if c.get("column_name")],
+            })
+            for col in columns:
+                if col.get("is_foreign_key"):
+                    col_name = col.get("column_name", "")
+                    target = col_name.replace("belongs_to_", "").replace("_id", "")
+                    if target in ("customer", "account", "loan", "branch"):
+                        target_plural = target + "s" if not target.endswith("s") else target
+                        edges.append({
+                            "source": tbl_name,
+                            "target": target_plural,
+                            "relationship": f"FK ({col_name})",
+                        })
+
+        return {"nodes": nodes, "edges": edges}
+
     async def get_entities_by_type(
         self,
         session: AsyncSession,
@@ -74,16 +106,16 @@ class EAVRepository(BaseEAVRepository):
         )
         entities = result.scalars().all()
 
-        output = []
-        for entity in entities:
-            attributes = await self._get_entity_attributes(session, entity)
-            output.append(
-                {
-                    "entity_name": entity.entity_name,
-                    "entity_type": entity.entity_type,
-                    "attributes": attributes,
-                }
-            )
+        reconstructed = await self._reconstruct_rows_batch(session, entities)
+        reserved_keys = {"entity_id", "entity_name", "entity_type", "full_name", "name", "customer_id", "account_id", "loan_id"}
+        output = [
+            {
+                "entity_name": row["entity_name"],
+                "entity_type": row["entity_type"],
+                "attributes": {k: v for k, v in row.items() if k not in reserved_keys},
+            }
+            for row in reconstructed
+        ]
 
         logger.info("entities_fetched", entity_type=entity_type, count=len(output))
         return output
@@ -138,19 +170,24 @@ class EAVRepository(BaseEAVRepository):
         )
         column_values = value_result.scalars().all()
 
-        columns = []
-        for col_value in column_values:
-            entity_result = await session.execute(
-                select(Entity).where(
-                    Entity.entity_id == col_value.entity_id,
-                    Entity.entity_type == "column",
-                )
+        col_entity_ids = [cv.entity_id for cv in column_values]
+        if not col_entity_ids:
+            return []
+
+        entity_result = await session.execute(
+            select(Entity).where(
+                Entity.entity_id.in_(col_entity_ids),
+                Entity.entity_type == "column",
             )
-            entity = entity_result.scalar_one_or_none()
-            if entity is None:
-                continue
-            attributes = await self._get_entity_attributes(session, entity)
-            columns.append(attributes)
+        )
+        col_entities = entity_result.scalars().all()
+        reconstructed = await self._reconstruct_rows_batch(session, col_entities)
+        reserved_keys = {"entity_id", "entity_name", "entity_type", "full_name", "name", "customer_id", "account_id", "loan_id"}
+
+        columns = [
+            {k: v for k, v in row.items() if k not in reserved_keys}
+            for row in reconstructed
+        ]
 
         return columns
 

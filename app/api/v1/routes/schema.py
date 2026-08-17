@@ -9,7 +9,11 @@ from app.db.models.eav import Entity
 from app.infrastructure.repositories.eav_repository import EAVRepository
 
 router = APIRouter(prefix="/schema", tags=["Schema Introspection"])
-eav_repo = EAVRepository()
+
+
+def get_eav_repo() -> EAVRepository:
+    """Dependency provider for EAVRepository."""
+    return EAVRepository()
 
 
 # ── Pydantic Schemas ───────────────────────────────────────────────────────
@@ -41,6 +45,7 @@ class SchemaIntrospectionResponse(BaseModel):
 @router.get("", response_model=SchemaIntrospectionResponse)
 async def get_db_schema_metadata(
     session: AsyncSession = Depends(get_async_session),
+    eav_repo: EAVRepository = Depends(get_eav_repo),
 ):
     """
     Return EAV schema tables with column metadata and live row counts.
@@ -93,5 +98,5 @@ async def get_db_schema_metadata(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to load schema introspection: {exc}",
+            detail="Failed to load schema introspection.",
         ) from exc

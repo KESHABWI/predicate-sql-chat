@@ -42,6 +42,38 @@ class SimulatedProvider(LLMProvider):
         ):
             return None
 
+        # Aggregations & Graph Traversals
+        if "total balance" in q or "sum of balance" in q:
+            from app.domain.predicates import AggregateExpression, AggregateFunction
+            return PredicateExpression(
+                table="accounts",
+                aggregate=AggregateExpression(function=AggregateFunction.SUM, field="current_balance"),
+            )
+
+        if any(cnt in q for cnt in ["count customers", "how many customers", "total customers"]):
+            from app.domain.predicates import AggregateExpression, AggregateFunction
+            return PredicateExpression(
+                table="customers",
+                aggregate=AggregateExpression(function=AggregateFunction.COUNT, field="entity_id"),
+            )
+
+        if "average loan" in q or "avg loan" in q:
+            from app.domain.predicates import AggregateExpression, AggregateFunction
+            return PredicateExpression(
+                table="loans",
+                aggregate=AggregateExpression(function=AggregateFunction.AVG, field="loan_amount"),
+            )
+
+        if "graph" in q or "network" in q or "relationship path" in q:
+            from app.domain.predicates import GraphTraversal
+            return PredicateExpression(
+                table="graph",
+                graph_path=[
+                    GraphTraversal(source_entity="customers", relationship="owns_account", target_entity="accounts"),
+                    GraphTraversal(source_entity="accounts", relationship="has_loan", target_entity="loans"),
+                ],
+            )
+
         # 1. Loans Table Queries
         if "loan" in q or "rinn" in q:
             conditions = []
@@ -271,6 +303,16 @@ class SimulatedProvider(LLMProvider):
         q = question.lower()
         if not result.rows:
             return "I could not find any matching banking data in the database."
+
+        if predicate.aggregate and result.rows:
+            agg_row = result.rows[0]
+            func_name = agg_row.get("aggregate_function", "result").upper()
+            field_name = agg_row.get("aggregate_field", "")
+            val = agg_row.get(f"{agg_row.get('aggregate_function')}_{field_name}") or list(agg_row.values())[3]
+            return f"The calculated {func_name}({field_name}) across {agg_row.get('row_count', result.row_count)} records is {val}."
+
+        if predicate.table == "graph":
+            return f"Successfully executed Knowledge Graph traversal path across {result.row_count} connected entity nodes."
 
         if predicate.table == "customers":
             if "nepal" in q:

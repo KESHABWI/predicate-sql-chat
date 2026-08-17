@@ -341,6 +341,21 @@ with st.sidebar:
         elif not is_healthy:
             st.caption("Start the API server to view schema.")
 
+    # Knowledge Graph Explorer
+    with st.expander("🕸️ Knowledge Graph", expanded=False):
+        st.markdown("<small style='color:#94a3b8;'>EAV Entity-Relationship Graph</small>", unsafe_allow_html=True)
+        nodes = ["customers 👤", "accounts 💳", "loans 💰", "branches 🏦"]
+        edges = [
+            "customers ──(owns)──> accounts",
+            "accounts ──(has)──> loans",
+            "customers ──(belongs_to)──> branches",
+        ]
+        for n in nodes:
+            st.markdown(f"<div style='font-size:12px;color:#e2e8f0;padding:2px 0;'>🔹 {n}</div>", unsafe_allow_html=True)
+        st.markdown("<div style='margin-top:8px;font-size:11px;font-weight:600;color:#64748b;'>Relationships:</div>", unsafe_allow_html=True)
+        for e in edges:
+            st.markdown(f"<div style='font-size:11px;color:#94a3b8;padding:1px 0 1px 6px;'>🔗 {e}</div>", unsafe_allow_html=True)
+
 
 # ── Main Chat Area ─────────────────────────────────────────────────────────
 

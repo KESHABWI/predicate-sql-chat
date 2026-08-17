@@ -56,11 +56,12 @@ class ChatUseCase:
         llm_provider: LLMProvider,
         eav_repo: EAVRepository,
         query_executor: QueryExecutorService,
+        chat_history_repo: ChatHistoryRepository | None = None,
     ) -> None:
         self._llm_provider = llm_provider
         self._eav_repo = eav_repo
         self._query_executor = query_executor
-        self._chat_history_repo = ChatHistoryRepository()
+        self._chat_history_repo = chat_history_repo or ChatHistoryRepository()
         self._graph = build_chat_graph(llm_provider, eav_repo, query_executor)
 
     async def handle(

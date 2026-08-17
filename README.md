@@ -63,11 +63,13 @@ All domain data (customers, accounts, loans, bank info, interest rates, schema m
 ## Key Features
 
 - 🛡️ **SQL Injection Protection**: Translates natural language strictly into validated Pydantic predicate structures instead of raw SQL code.
-- 🔄 **Multi-Provider LLM Fallback**: Automatic Chain-of-Responsibility fallback across Groq, Google Gemini, and local Ollama instances.
+- 🕸️ **Knowledge Graph Traversal Engine**: Multi-hop entity graph path traversals (`Customer -> Account -> Loan`) over the EAV dataset with Schema Graph RAG.
+- 📊 **Aggregations & Financial Analytics**: Calculate `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` over entity attributes and groups safely.
+- 🔄 **Reflexive LangGraph Self-Correction**: Stateful retry feedback loop automatically correcting invalid LLM predicates before final execution.
+- ⚡ **Multi-Provider LLM Fallback**: Automatic Chain-of-Responsibility fallback across Groq, Google Gemini, and local Ollama instances.
 - ⚡ **Real-Time SSE Streaming**: Async FastAPI streaming endpoint (`/api/v1/chat/stream`) sending live token updates and predicate metadata to clients.
-- 📊 **EAV Schema Introspection**: Built-in REST route (`/api/v1/schema`) for full dynamic database schema discovery with PII sensitivity flagging.
-- 🎨 **Modern Streamlit Demo UI**: Dark glassmorphism interface with chat session switching, live execution timing, predicate inspector, and database browser.
-- 🛠️ **Developer Tooling & Automation**: Fully managed Makefile automation for installation, seeding, testing, and dev environment launching.
+- 🎨 **Modern Streamlit Demo UI**: Dark glassmorphism interface with Knowledge Graph Explorer, chat session switching, live execution timing, and predicate inspector.
+- 🧪 **Automated Evaluation Benchmark Suite**: Test suite evaluating multi-hop traversals, aggregates, and self-correction accuracy.
 
 ---
 

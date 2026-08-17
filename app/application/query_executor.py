@@ -25,6 +25,7 @@ from app.infrastructure.repositories.base import BaseEAVRepository
 from app.infrastructure.repositories.customer_repository import CustomerRepository
 from app.infrastructure.repositories.entity_repository import EntityRepository
 from app.infrastructure.repositories.loan_repository import LoanRepository
+from app.infrastructure.repositories.kg_repository import KnowledgeGraphRepository
 
 logger = get_logger(__name__)
 
@@ -35,6 +36,7 @@ _TABLE_REPOSITORY_MAP: dict[str, BaseEAVRepository] = {
     "accounts": AccountRepository(),
     "customers": CustomerRepository(),
     "loans": LoanRepository(),
+    "graph": KnowledgeGraphRepository(),
 }
 
 
@@ -43,6 +45,16 @@ class QueryExecutorService:
     Validates predicates via the Specification pattern and dispatches
     execution to the correct repository — no if/elif chains.
     """
+
+    def __init__(self, repositories: dict[str, BaseEAVRepository] | None = None) -> None:
+        self._repositories = repositories or {
+            "entities": EntityRepository(),
+            "accounts": AccountRepository(),
+            "customers": CustomerRepository(),
+            "loans": LoanRepository(),
+            "graph": KnowledgeGraphRepository(),
+        }
+        self._kg_repo = self._repositories.get("graph") or KnowledgeGraphRepository()
 
     async def execute(
         self,
@@ -70,15 +82,21 @@ class QueryExecutorService:
             reason = PREDICATE_VALID_SPEC.reason(predicate)
             raise QueryExecutionError(f"Invalid predicate: {reason}")
 
-        repo = _TABLE_REPOSITORY_MAP.get(predicate.table)
+        if predicate.graph_path:
+            repo = self._repositories.get("graph")
+        else:
+            repo = self._repositories.get(predicate.table)
+
         if repo is None:
             raise QueryExecutionError(
                 f"No repository registered for table '{predicate.table}'. "
-                f"Known tables: {sorted(_TABLE_REPOSITORY_MAP)}"
+                f"Known tables: {sorted(self._repositories)}"
             )
 
         try:
             rows = await repo.get_by_predicate(predicate, session)
+            if predicate.aggregate and not isinstance(repo, KnowledgeGraphRepository):
+                rows = self._kg_repo._apply_aggregate(rows, predicate)
         except Exception as exc:
             raise QueryExecutionError(
                 f"Repository failed for table '{predicate.table}'",

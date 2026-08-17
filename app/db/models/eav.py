@@ -187,6 +187,10 @@ class EntityValue(Base):
         Index("ix_ev_string_value", "string_value"),
         # Fast search by number range
         Index("ix_ev_number_value", "number_value"),
+        # Composite lookup indexes
+        Index("ix_ev_attr_string_val", "attribute_id", "string_value"),
+        Index("ix_ev_attr_number_val", "attribute_id", "number_value"),
+        Index("ix_ev_entity_attribute", "entity_id", "attribute_id"),
     )
 
     def __repr__(self) -> str:

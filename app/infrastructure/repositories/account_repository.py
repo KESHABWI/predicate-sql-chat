@@ -39,7 +39,7 @@ class AccountRepository(BaseEAVRepository):
         )
         entities = entity_result.scalars().all()
 
-        all_rows = [await self._reconstruct_row(session, entity) for entity in entities]
+        all_rows = await self._reconstruct_rows_batch(session, entities)
 
         filtered = self._apply_conditions(
             all_rows, predicate.conditions, predicate.logical_operator
