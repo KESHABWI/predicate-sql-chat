@@ -97,7 +97,7 @@ async def rename_chat_session(
     session_id: uuid.UUID,
     request: ChatSessionRename,
     session: AsyncSession = Depends(get_async_session),
-):
+) -> None:
     """Rename a chat session."""
     try:
         existing = await repo.get_session(session, session_id)
@@ -118,7 +118,7 @@ async def rename_chat_session(
 async def delete_chat_session(
     session_id: uuid.UUID,
     session: AsyncSession = Depends(get_async_session),
-):
+) -> None:
     """Delete a chat session and all its associated messages."""
     try:
         existing = await repo.get_session(session, session_id)

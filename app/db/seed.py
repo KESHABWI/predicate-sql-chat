@@ -178,14 +178,17 @@ async def seed_database(session: AsyncSession) -> None:
     logger.info("attributes_created", count=len(attr_objects))
 
     # ── Bank ───────────────────────────────────────────────────────────────
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
+
+    # ── Bank ───────────────────────────────────────────────────────────────
     bank = make_entity(
         "NovBank International",
         "bank",
         "Full-service international bank with Nepal operations",
     )
-    session.add(bank)
-    await session.flush()
-    for v in [
+    entities_to_add.append(bank)
+    values_to_add.extend([
         make_value(bank, attr_objects["swift_code"], string_value="NOVBUS33XXX"),
         make_value(bank, attr_objects["headquarters"], string_value="New York, USA"),
         make_value(bank, attr_objects["support_phone"], string_value="+1-800-668-2265"),
@@ -200,9 +203,7 @@ async def seed_database(session: AsyncSession) -> None:
             string_value="Federal Reserve, FDIC, Nepal Rastra Bank",
         ),
         make_value(bank, attr_objects["is_active"], boolean_value=True),
-    ]:
-        session.add(v)
-    await session.flush()
+    ])
     logger.info("bank_created")
 
     # ── Branches ───────────────────────────────────────────────────────────
@@ -280,21 +281,18 @@ async def seed_database(session: AsyncSession) -> None:
         ),
     ]
     for branch_name, city, district, country, code, manager, address, phone in branches:
-        branch = make_entity(branch_name, "branch", f"NovBank {city} branch")
-        session.add(branch)
-        await session.flush()
-        for v in [
-            make_value(branch, attr_objects["city"], string_value=city),
-            make_value(branch, attr_objects["address_district"], string_value=district),
-            make_value(branch, attr_objects["country"], string_value=country),
-            make_value(branch, attr_objects["branch_code"], string_value=code),
-            make_value(branch, attr_objects["branch_manager"], string_value=manager),
-            make_value(branch, attr_objects["branch_address"], string_value=address),
-            make_value(branch, attr_objects["branch_phone"], string_value=phone),
-            make_value(branch, attr_objects["is_active"], boolean_value=True),
-        ]:
-            session.add(v)
-        await session.flush()
+        branch_entity = make_entity(branch_name, "branch", f"NovBank {city} branch")
+        entities_to_add.append(branch_entity)
+        values_to_add.extend([
+            make_value(branch_entity, attr_objects["city"], string_value=city),
+            make_value(branch_entity, attr_objects["address_district"], string_value=district),
+            make_value(branch_entity, attr_objects["country"], string_value=country),
+            make_value(branch_entity, attr_objects["branch_code"], string_value=code),
+            make_value(branch_entity, attr_objects["branch_manager"], string_value=manager),
+            make_value(branch_entity, attr_objects["branch_address"], string_value=address),
+            make_value(branch_entity, attr_objects["branch_phone"], string_value=phone),
+            make_value(branch_entity, attr_objects["is_active"], boolean_value=True),
+        ])
     logger.info("branches_created", count=len(branches))
 
     # ── Customers ──────────────────────────────────────────────────────────
@@ -490,13 +488,12 @@ async def seed_database(session: AsyncSession) -> None:
         street,
         since,
         lang,
-        branch,
+        cust_branch,
     ) in customers_data:
         customer = make_entity(cust_name, "customer", f"NovBank customer: {occupation}")
-        session.add(customer)
-        await session.flush()
+        entities_to_add.append(customer)
         customer_entity_map[cust_name] = customer
-        values = [
+        cust_values = [
             make_value(customer, attr_objects["email"], string_value=email),
             make_value(customer, attr_objects["phone_number"], string_value=phone),
             make_value(customer, attr_objects["address_city"], string_value=city),
@@ -514,19 +511,17 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(customer, attr_objects["customer_since"], string_value=since),
             make_value(customer, attr_objects["preferred_language"], string_value=lang),
             make_value(
-                customer, attr_objects["belongs_to_branch"], string_value=branch
+                customer, attr_objects["belongs_to_branch"], string_value=cust_branch
             ),
             make_value(customer, attr_objects["is_active"], boolean_value=True),
         ]
         if kyc_date:
-            values.append(
+            cust_values.append(
                 make_value(
                     customer, attr_objects["kyc_verified_date"], string_value=kyc_date
                 )
             )
-        for v in values:
-            session.add(v)
-        await session.flush()
+        values_to_add.extend(cust_values)
     logger.info("customers_created", count=len(customers_data))
 
     # ── Accounts ───────────────────────────────────────────────────────────
@@ -766,12 +761,11 @@ async def seed_database(session: AsyncSession) -> None:
         last_txn,
         min_bal,
         owner,
-        branch,
+        acc_branch,
     ) in accounts_data:
         account = make_entity(acc_num, "account", f"{acc_type} account – {owner}")
-        session.add(account)
-        await session.flush()
-        values = [
+        entities_to_add.append(account)
+        acc_values = [
             make_value(account, attr_objects["account_number"], string_value=acc_num),
             make_value(account, attr_objects["account_type"], string_value=acc_type),
             make_value(account, attr_objects["account_status"], string_value=status),
@@ -788,16 +782,14 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(
                 account, attr_objects["belongs_to_customer"], string_value=owner
             ),
-            make_value(account, attr_objects["belongs_to_branch"], string_value=branch),
+            make_value(account, attr_objects["belongs_to_branch"], string_value=acc_branch),
             make_value(account, attr_objects["is_active"], boolean_value=True),
         ]
         if rate > 0:
-            values.append(
+            acc_values.append(
                 make_value(account, attr_objects["interest_rate"], number_value=rate)
             )
-        for v in values:
-            session.add(v)
-        await session.flush()
+        values_to_add.extend(acc_values)
     logger.info("accounts_created", count=len(accounts_data))
 
     # ── Loans ──────────────────────────────────────────────────────────────
@@ -955,7 +947,7 @@ async def seed_database(session: AsyncSession) -> None:
         ltype,
         principal,
         outstanding,
-        rate,
+        lrate,
         status,
         installment,
         term,
@@ -963,19 +955,18 @@ async def seed_database(session: AsyncSession) -> None:
         due,
         next_pay,
         collateral,
-        account,
+        belongs_acc,
     ) in loans_data:
         loan = make_entity(ref, "loan", f"{ltype} loan")
-        session.add(loan)
-        await session.flush()
-        for v in [
+        entities_to_add.append(loan)
+        values_to_add.extend([
             make_value(loan, attr_objects["loan_reference"], string_value=ref),
             make_value(loan, attr_objects["loan_type"], string_value=ltype),
             make_value(loan, attr_objects["principal_amount"], number_value=principal),
             make_value(
                 loan, attr_objects["outstanding_balance"], number_value=outstanding
             ),
-            make_value(loan, attr_objects["interest_rate"], number_value=rate),
+            make_value(loan, attr_objects["interest_rate"], number_value=lrate),
             make_value(loan, attr_objects["loan_status"], string_value=status),
             make_value(
                 loan, attr_objects["monthly_installment"], number_value=installment
@@ -985,10 +976,8 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(loan, attr_objects["due_date"], string_value=due),
             make_value(loan, attr_objects["next_payment_due"], string_value=next_pay),
             make_value(loan, attr_objects["collateral"], string_value=collateral),
-            make_value(loan, attr_objects["belongs_to_account"], string_value=account),
-        ]:
-            session.add(v)
-        await session.flush()
+            make_value(loan, attr_objects["belongs_to_account"], string_value=belongs_acc),
+        ])
     logger.info("loans_created", count=len(loans_data))
 
     # ── Interest Rates ─────────────────────────────────────────────────────
@@ -1011,20 +1000,17 @@ async def seed_database(session: AsyncSession) -> None:
         ("AgriculturalLoan", "agricultural_loan", 7.00, "fixed", "2024-07-01"),
     ]
     for rate_name, applies_to, rate_val, rate_type, eff_date in rates_data:
-        rate = make_entity(
+        rate_entity = make_entity(
             rate_name, "interest_rate", f"{rate_type} rate for {applies_to}"
         )
-        session.add(rate)
-        await session.flush()
-        for v in [
-            make_value(rate, attr_objects["rate_value"], number_value=rate_val),
-            make_value(rate, attr_objects["rate_unit"], string_value="percent"),
-            make_value(rate, attr_objects["applies_to"], string_value=applies_to),
-            make_value(rate, attr_objects["rate_type"], string_value=rate_type),
-            make_value(rate, attr_objects["effective_date"], string_value=eff_date),
-        ]:
-            session.add(v)
-        await session.flush()
+        entities_to_add.append(rate_entity)
+        values_to_add.extend([
+            make_value(rate_entity, attr_objects["rate_value"], number_value=rate_val),
+            make_value(rate_entity, attr_objects["rate_unit"], string_value="percent"),
+            make_value(rate_entity, attr_objects["applies_to"], string_value=applies_to),
+            make_value(rate_entity, attr_objects["rate_type"], string_value=rate_type),
+            make_value(rate_entity, attr_objects["effective_date"], string_value=eff_date),
+        ])
     logger.info("interest_rates_created", count=len(rates_data))
 
     # ── Table metadata ─────────────────────────────────────────────────────
@@ -1034,17 +1020,14 @@ async def seed_database(session: AsyncSession) -> None:
         ("loans", "public", "loan_id", "Loan products linked to accounts"),
         ("entities", "public", "entity_id", "EAV entities table"),
     ]
-    for tbl_name, schema, pk, desc in tables_data:
-        table = make_entity(tbl_name, "table", desc)
-        session.add(table)
-        await session.flush()
-        for v in [
-            make_value(table, attr_objects["table_name"], string_value=tbl_name),
-            make_value(table, attr_objects["schema_name"], string_value=schema),
-            make_value(table, attr_objects["primary_key"], string_value=pk),
-        ]:
-            session.add(v)
-        await session.flush()
+    for tbl_name, tbl_schema, pk, desc in tables_data:
+        tbl_entity = make_entity(tbl_name, "table", desc)
+        entities_to_add.append(tbl_entity)
+        values_to_add.extend([
+            make_value(tbl_entity, attr_objects["table_name"], string_value=tbl_name),
+            make_value(tbl_entity, attr_objects["schema_name"], string_value=tbl_schema),
+            make_value(tbl_entity, attr_objects["primary_key"], string_value=pk),
+        ])
     logger.info("tables_created", count=len(tables_data))
 
     # ── Column metadata ────────────────────────────────────────────────────
@@ -1322,9 +1305,8 @@ async def seed_database(session: AsyncSession) -> None:
         is_sensitive,
     ) in columns_data:
         col = make_entity(col_entity_name, "column")
-        session.add(col)
-        await session.flush()
-        for v in [
+        entities_to_add.append(col)
+        values_to_add.extend([
             make_value(col, attr_objects["column_name"], string_value=col_name),
             make_value(col, attr_objects["column_belongs_to"], string_value=belongs_to),
             make_value(col, attr_objects["data_type"], string_value=dtype),
@@ -1332,9 +1314,7 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(col, attr_objects["is_primary_key"], boolean_value=is_pk),
             make_value(col, attr_objects["is_foreign_key"], boolean_value=is_fk),
             make_value(col, attr_objects["is_sensitive"], boolean_value=is_sensitive),
-        ]:
-            session.add(v)
-        await session.flush()
+        ])
     logger.info("columns_created", count=len(columns_data))
 
     # ── Relationships ──────────────────────────────────────────────────────
@@ -1350,16 +1330,13 @@ async def seed_database(session: AsyncSession) -> None:
     ]
     for rel_name, source, target, join_col, rel_type in relationships_data:
         rel = make_entity(rel_name, "relationship")
-        session.add(rel)
-        await session.flush()
-        for v in [
+        entities_to_add.append(rel)
+        values_to_add.extend([
             make_value(rel, attr_objects["source_table"], string_value=source),
             make_value(rel, attr_objects["target_table"], string_value=target),
             make_value(rel, attr_objects["join_column"], string_value=join_col),
             make_value(rel, attr_objects["relationship_type"], string_value=rel_type),
-        ]:
-            session.add(v)
-        await session.flush()
+        ])
     logger.info("relationships_created", count=len(relationships_data))
 
     # ── Predicates ─────────────────────────────────────────────────────────
@@ -1452,32 +1429,29 @@ async def seed_database(session: AsyncSession) -> None:
         },
     ]
     for pred_data in predicates_data:
-        pred = make_entity(pred_data["name"], "predicate")
-        session.add(pred)
-        await session.flush()
-        for v in [
+        pred_entity = make_entity(str(pred_data["name"]), "predicate")
+        entities_to_add.append(pred_entity)
+        values_to_add.extend([
             make_value(
-                pred, attr_objects["expression"], text_value=pred_data["expression"]
+                pred_entity, attr_objects["expression"], text_value=str(pred_data["expression"])
             ),
             make_value(
-                pred, attr_objects["predicate_table"], string_value=pred_data["table"]
+                pred_entity, attr_objects["predicate_table"], string_value=str(pred_data["table"])
             ),
             make_value(
-                pred,
+                pred_entity,
                 attr_objects["predicate_conditions"],
                 json_value=json.dumps(pred_data["conditions"]),
             ),
             make_value(
-                pred,
+                pred_entity,
                 attr_objects["predicate_fields"],
                 json_value=json.dumps(pred_data["fields"]),
             ),
             make_value(
-                pred, attr_objects["result_limit"], number_value=pred_data["limit"]
+                pred_entity, attr_objects["result_limit"], number_value=float(str(pred_data["limit"]))
             ),
-        ]:
-            session.add(v)
-        await session.flush()
+        ])
     logger.info("predicates_created", count=len(predicates_data))
 
     # ── SQL Templates ──────────────────────────────────────────────────────
@@ -1499,19 +1473,16 @@ async def seed_database(session: AsyncSession) -> None:
         },
     ]
     for tmpl_data in sql_templates_data:
-        tmpl = make_entity(tmpl_data["name"], "sql_template")
-        session.add(tmpl)
-        await session.flush()
-        for v in [
-            make_value(tmpl, attr_objects["sql_template"], text_value=tmpl_data["sql"]),
+        tmpl_entity = make_entity(str(tmpl_data["name"]), "sql_template")
+        entities_to_add.append(tmpl_entity)
+        values_to_add.extend([
+            make_value(tmpl_entity, attr_objects["sql_template"], text_value=str(tmpl_data["sql"])),
             make_value(
-                tmpl,
+                tmpl_entity,
                 attr_objects["template_params"],
                 json_value=json.dumps(tmpl_data["params"]),
             ),
-        ]:
-            session.add(v)
-        await session.flush()
+        ])
     logger.info("sql_templates_created", count=len(sql_templates_data))
 
     # ── Synonyms ───────────────────────────────────────────────────────────
@@ -1536,17 +1507,14 @@ async def seed_database(session: AsyncSession) -> None:
         ("syn_fd", "fixed deposit", "fixed_deposit_1yr", "concept"),
         ("syn_emi", "emi", "monthly_installment", "column"),
     ]
-    for syn_name, term, maps_to, syn_type in synonyms_data:
-        syn = make_entity(syn_name, "synonym")
-        session.add(syn)
-        await session.flush()
-        for v in [
-            make_value(syn, attr_objects["term"], string_value=term),
-            make_value(syn, attr_objects["maps_to"], string_value=maps_to),
-            make_value(syn, attr_objects["synonym_type"], string_value=syn_type),
-        ]:
-            session.add(v)
-        await session.flush()
+    for syn_name, term_str, maps_to_str, syn_type_str in synonyms_data:
+        syn_entity = make_entity(syn_name, "synonym")
+        entities_to_add.append(syn_entity)
+        values_to_add.extend([
+            make_value(syn_entity, attr_objects["term"], string_value=term_str),
+            make_value(syn_entity, attr_objects["maps_to"], string_value=maps_to_str),
+            make_value(syn_entity, attr_objects["synonym_type"], string_value=syn_type_str),
+        ])
     logger.info("synonyms_created", count=len(synonyms_data))
 
     # ── Intents ────────────────────────────────────────────────────────────
@@ -1616,28 +1584,27 @@ async def seed_database(session: AsyncSession) -> None:
         },
     ]
     for intent_data in intents_data:
-        intent = make_entity(intent_data["name"], "intent")
-        session.add(intent)
-        await session.flush()
-        for v in [
+        intent_entity = make_entity(str(intent_data["name"]), "intent")
+        entities_to_add.append(intent_entity)
+        values_to_add.extend([
             make_value(
-                intent, attr_objects["intent_name"], string_value=intent_data["name"]
+                intent_entity, attr_objects["intent_name"], string_value=str(intent_data["name"])
             ),
             make_value(
-                intent,
+                intent_entity,
                 attr_objects["example_questions"],
                 json_value=json.dumps(intent_data["examples"]),
             ),
             make_value(
-                intent,
+                intent_entity,
                 attr_objects["target_predicate"],
-                string_value=intent_data["predicate"],
+                string_value=str(intent_data["predicate"]),
             ),
-        ]:
-            session.add(v)
-        await session.flush()
+        ])
     logger.info("intents_created", count=len(intents_data))
 
+    session.add_all(entities_to_add)
+    session.add_all(values_to_add)
     await session.commit()
     logger.info(
         "eav_seed_completed",

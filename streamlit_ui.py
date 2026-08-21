@@ -4,6 +4,7 @@ A ChatGPT-class banking assistant powered by a predicate logic SQL pipeline.
 """
 
 import uuid
+from typing import Literal
 import streamlit as st
 from pathlib import Path
 
@@ -277,7 +278,9 @@ with st.sidebar:
 
             col1, col2 = st.columns([5, 1])
             with col1:
-                btn_style = "primary" if is_active else "secondary"
+                btn_style: Literal["primary", "secondary"] = (
+                    "primary" if is_active else "secondary"
+                )
                 if st.button(
                     f"{'▶ ' if is_active else ''}{title}",
                     key=f"sess_{sid}",

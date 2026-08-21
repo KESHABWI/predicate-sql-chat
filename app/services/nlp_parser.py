@@ -54,10 +54,9 @@ Rules:
 
 class NLPParser:
     def __init__(self) -> None:
-
         primary_llm = ChatGroq(
             model=settings.groq_model,
-            api_key=settings.groq_api_key,
+            api_key=settings.groq_api_key or None,  # type: ignore[arg-type]
             temperature=0,
         )
 
@@ -101,7 +100,12 @@ class NLPParser:
         ]
 
         try:
-            structured_output = await self.structured_chain.ainvoke(messages)
+            raw_output = await self.structured_chain.ainvoke(messages)
+            structured_output = (
+                PredicateExpressionStructured(**raw_output)
+                if isinstance(raw_output, dict)
+                else raw_output
+            )
 
             if structured_output.cannot_answer:
                 logger.warning(
@@ -141,7 +145,7 @@ class NLPParser:
         try:
             response = await self.chat_chain.ainvoke(messages)
 
-            return response.content
+            return str(response.content)
 
         except Exception as error:
             logger.error(

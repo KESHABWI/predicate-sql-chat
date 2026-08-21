@@ -1,5 +1,6 @@
 """SQLAlchemy async engine, session factory, and declarative base."""
 
+from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import (
     create_async_engine,
     async_sessionmaker,
@@ -29,7 +30,7 @@ async_session_factory = async_sessionmaker(
 )
 
 
-async def get_async_session() -> AsyncSession:
+async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency that provides an async database session."""
     async with async_session_factory() as session:
         yield session

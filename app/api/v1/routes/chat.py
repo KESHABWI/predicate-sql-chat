@@ -1,9 +1,9 @@
-"""Chat endpoint: accepts natural language questions and returns answers."""
-
+import json
 import time
 import uuid
 from functools import lru_cache
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -78,15 +78,12 @@ async def handle_chat_question_stream(
     chat_request: ChatRequest,
     session: AsyncSession = Depends(get_async_session),
     chat_use_case: ChatUseCase = Depends(get_chat_use_case),
-):
+) -> StreamingResponse:
     """
     Stream the natural language answer token-by-token.
     First yields metadata (predicate_used, query_result) as a JSON chunk,
     followed by token updates.
     """
-    import json
-    from fastapi.responses import StreamingResponse
-
     session_id = chat_request.session_id or str(uuid.uuid4())
 
     logger.info(

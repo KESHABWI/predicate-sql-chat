@@ -58,7 +58,7 @@ class LLMProvider(Protocol):
         """
         ...
 
-    async def generate_response_stream(
+    def generate_response_stream(
         self,
         question: str,
         predicate: PredicateExpression,
@@ -81,7 +81,7 @@ class LLMProvider(Protocol):
         """
         ...
 
-    async def chat_stream(self, question: str) -> AsyncIterator[str]:
+    def chat_stream(self, question: str) -> AsyncIterator[str]:
         """
         Stream a general conversational response token-by-token.
 

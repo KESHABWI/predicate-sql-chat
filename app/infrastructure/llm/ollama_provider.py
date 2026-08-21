@@ -57,7 +57,14 @@ class OllamaProvider:
             HumanMessage(content=_build_predicate_prompt(question, schema)),
         ]
         try:
-            structured = await self._predicate_chain.ainvoke(messages)
+            raw_output = await self._predicate_chain.ainvoke(messages)
+            if isinstance(raw_output, dict):
+                structured = PredicateExpressionStructured(**raw_output)
+            elif isinstance(raw_output, PredicateExpressionStructured):
+                structured = raw_output
+            else:
+                return None
+
             if structured.cannot_answer:
                 logger.warning(
                     "ollama_cannot_answer",

@@ -31,12 +31,13 @@ class APIClient:
 
     def __init__(self, base_url: str = BACKEND_URL) -> None:
         self.base_url = base_url.rstrip("/")
+        self._client = httpx.Client(timeout=10.0)
 
     def check_health(self) -> bool:
         """Verify if the backend service is up and running."""
         try:
             # Short timeout for healthcheck
-            response = httpx.get(
+            response = self._client.get(
                 f"{self.base_url.replace('/api/v1', '')}/health", timeout=2.0
             )
             return response.status_code == 200
@@ -46,7 +47,7 @@ class APIClient:
     def list_sessions(self) -> List[Dict[str, Any]]:
         """List all chat sessions."""
         try:
-            response = httpx.get(f"{self.base_url}/chats", timeout=10.0)
+            response = self._client.get(f"{self.base_url}/chats")
             if response.status_code != 200:
                 raise APIResponseError(response.status_code, response.text)
             return response.json()
@@ -59,7 +60,7 @@ class APIClient:
         """Create a new chat session."""
         try:
             payload = {"session_id": session_id, "title": title}
-            response = httpx.post(f"{self.base_url}/chats", json=payload, timeout=10.0)
+            response = self._client.post(f"{self.base_url}/chats", json=payload)
             if response.status_code != 201:
                 raise APIResponseError(response.status_code, response.text)
             return response.json()
@@ -70,8 +71,8 @@ class APIClient:
         """Rename an existing chat session."""
         try:
             payload = {"title": title}
-            response = httpx.put(
-                f"{self.base_url}/chats/{session_id}", json=payload, timeout=10.0
+            response = self._client.put(
+                f"{self.base_url}/chats/{session_id}", json=payload
             )
             if response.status_code != 204:
                 raise APIResponseError(response.status_code, response.text)
@@ -81,7 +82,7 @@ class APIClient:
     def delete_session(self, session_id: str) -> None:
         """Delete a chat session."""
         try:
-            response = httpx.delete(f"{self.base_url}/chats/{session_id}", timeout=10.0)
+            response = self._client.delete(f"{self.base_url}/chats/{session_id}")
             if response.status_code != 204:
                 raise APIResponseError(response.status_code, response.text)
         except httpx.RequestError as exc:
@@ -90,8 +91,8 @@ class APIClient:
     def get_messages(self, session_id: str) -> List[Dict[str, Any]]:
         """Fetch all messages for a session."""
         try:
-            response = httpx.get(
-                f"{self.base_url}/chats/{session_id}/messages", timeout=10.0
+            response = self._client.get(
+                f"{self.base_url}/chats/{session_id}/messages"
             )
             if response.status_code != 200:
                 raise APIResponseError(response.status_code, response.text)
@@ -102,7 +103,7 @@ class APIClient:
     def get_schema(self) -> Dict[str, Any]:
         """Fetch EAV database schema metadata."""
         try:
-            response = httpx.get(f"{self.base_url}/schema", timeout=10.0)
+            response = self._client.get(f"{self.base_url}/schema")
             if response.status_code != 200:
                 raise APIResponseError(response.status_code, response.text)
             return response.json()
@@ -124,8 +125,8 @@ class APIClient:
         payload = {"question": question, "session_id": session_id}
 
         try:
-            # We use httpx.stream with a timeout of None to support long streaming sessions
-            with httpx.stream(
+            # We use stream with a timeout of None to support long streaming sessions
+            with self._client.stream(
                 "POST", f"{self.base_url}/chat/stream", json=payload, timeout=None
             ) as response:
                 if response.status_code != 200:

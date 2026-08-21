@@ -34,15 +34,16 @@ class GroqProvider:
 
     def __init__(self) -> None:
         settings = get_settings()
+        api_key = settings.groq_api_key or None
         self._predicate_chain = ChatGroq(
             model=settings.groq_model,
-            api_key=settings.groq_api_key,
+            api_key=api_key,  # type: ignore[arg-type]
             temperature=0,
         ).with_structured_output(PredicateExpressionStructured)
 
         self._chat_llm = ChatGroq(
             model=settings.groq_model,
-            api_key=settings.groq_api_key,
+            api_key=api_key,  # type: ignore[arg-type]
             temperature=0.3,
         )
 
@@ -57,7 +58,14 @@ class GroqProvider:
             HumanMessage(content=_build_predicate_prompt(question, schema)),
         ]
         try:
-            structured = await self._predicate_chain.ainvoke(messages)
+            raw_output = await self._predicate_chain.ainvoke(messages)
+            if isinstance(raw_output, dict):
+                structured = PredicateExpressionStructured(**raw_output)
+            elif isinstance(raw_output, PredicateExpressionStructured):
+                structured = raw_output
+            else:
+                return None
+
             if structured.cannot_answer:
                 logger.warning(
                     "groq_cannot_answer",

@@ -37,9 +37,9 @@ class AccountRepository(BaseEAVRepository):
         entity_result = await session.execute(
             select(Entity).where(Entity.entity_type == _ENTITY_TYPE)
         )
-        entities = entity_result.scalars().all()
+        entities = list(entity_result.scalars().all())
 
-        all_rows = [await self._reconstruct_row(session, entity) for entity in entities]
+        all_rows = await self._reconstruct_rows(session, entities)
 
         filtered = self._apply_conditions(
             all_rows, predicate.conditions, predicate.logical_operator
@@ -52,7 +52,8 @@ class AccountRepository(BaseEAVRepository):
             ]
 
         if predicate.order_by:
-            filtered.sort(key=lambda r: r.get(predicate.order_by) or "")
+            order_field = predicate.order_by
+            filtered.sort(key=lambda r: str(r.get(order_field) or ""))
 
         limit = predicate.limit or 20
         result = filtered[:limit]

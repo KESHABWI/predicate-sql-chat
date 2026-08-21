@@ -9,6 +9,7 @@ Replaces the old app/services/eav_reader.py with a typed repository that:
 
 from __future__ import annotations
 
+from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,21 +68,34 @@ class EAVRepository(BaseEAVRepository):
         self,
         session: AsyncSession,
         entity_type: str,
-    ) -> list[dict]:
-        """Fetch all entities of a given type with their attributes."""
+    ) -> list[dict[str, Any]]:
+        """Fetch all entities of a given type with their attributes in a batched query."""
         result = await session.execute(
             select(Entity).where(Entity.entity_type == entity_type)
         )
-        entities = result.scalars().all()
+        entities = list(result.scalars().all())
+        if not entities:
+            return []
 
-        output = []
+        entity_ids = [e.entity_id for e in entities]
+        val_result = await session.execute(
+            select(EntityValue, Attribute)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(EntityValue.entity_id.in_(entity_ids))
+        )
+        rows = val_result.all()
+
+        attrs_map: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in entities}
+        for entity_value, attribute in rows:
+            attrs_map[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
+
+        output: list[dict[str, Any]] = []
         for entity in entities:
-            attributes = await self._get_entity_attributes(session, entity)
             output.append(
                 {
                     "entity_name": entity.entity_name,
                     "entity_type": entity.entity_type,
-                    "attributes": attributes,
+                    "attributes": attrs_map.get(entity.entity_id, {}),
                 }
             )
 
@@ -121,8 +135,8 @@ class EAVRepository(BaseEAVRepository):
         self,
         session: AsyncSession,
         table_name: str,
-    ) -> list[dict]:
-        """Get all column metadata entities for a given table name."""
+    ) -> list[dict[str, Any]]:
+        """Get all column metadata entities for a given table name in a single query."""
         attr_result = await session.execute(
             select(Attribute).where(Attribute.attribute_name == "column_belongs_to")
         )
@@ -137,22 +151,32 @@ class EAVRepository(BaseEAVRepository):
             )
         )
         column_values = value_result.scalars().all()
+        if not column_values:
+            return []
 
-        columns = []
-        for col_value in column_values:
-            entity_result = await session.execute(
-                select(Entity).where(
-                    Entity.entity_id == col_value.entity_id,
-                    Entity.entity_type == "column",
-                )
+        col_entity_ids = [cv.entity_id for cv in column_values]
+        entities_result = await session.execute(
+            select(Entity).where(
+                Entity.entity_id.in_(col_entity_ids),
+                Entity.entity_type == "column",
             )
-            entity = entity_result.scalar_one_or_none()
-            if entity is None:
-                continue
-            attributes = await self._get_entity_attributes(session, entity)
-            columns.append(attributes)
+        )
+        col_entities = list(entities_result.scalars().all())
+        if not col_entities:
+            return []
 
-        return columns
+        vals_result = await session.execute(
+            select(EntityValue, Attribute)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(EntityValue.entity_id.in_([e.entity_id for e in col_entities]))
+        )
+        all_vals = vals_result.all()
+
+        col_attrs_map: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in col_entities}
+        for entity_value, attribute in all_vals:
+            col_attrs_map[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
+
+        return [col_attrs_map.get(e.entity_id, {}) for e in col_entities]
 
     async def _get_single_attribute(
         self,
@@ -175,4 +199,7 @@ class EAVRepository(BaseEAVRepository):
             )
         )
         value = value_result.scalar_one_or_none()
-        return self._extract_value(value) if value else None  # type: ignore[return-value]
+        if value is None:
+            return None
+        extracted = self._extract_value(value)
+        return str(extracted) if extracted is not None else None

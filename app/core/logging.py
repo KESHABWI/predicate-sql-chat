@@ -14,7 +14,7 @@ def setup_logging() -> None:
     settings = get_settings()
     is_development = settings.app_env == "development"
 
-    shared_processors = [
+    shared_processors: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_logger_name,
         structlog.stdlib.add_log_level,
@@ -22,6 +22,7 @@ def setup_logging() -> None:
         structlog.processors.StackInfoRenderer(),
     ]
 
+    processors: list[structlog.types.Processor]
     if is_development:
         processors = shared_processors + [structlog.dev.ConsoleRenderer()]
     else:

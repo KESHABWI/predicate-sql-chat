@@ -197,8 +197,8 @@ class EAVReader:
         entity = await session.get(Entity, term_value.entity_id)
         if entity is None:
             return None
-
-        return await self.get_attribute_value(session, entity.entity_name, "maps_to")
+        val = await self.get_attribute_value(session, entity.entity_name, "maps_to")
+        return str(val) if val is not None else None
 
     async def get_predicate(
         self,

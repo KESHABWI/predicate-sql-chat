@@ -36,7 +36,7 @@ class ResponseGenerator:
     def __init__(self) -> None:
         primary_llm = ChatGroq(
             model=settings.groq_model,
-            api_key=settings.groq_api_key,
+            api_key=settings.groq_api_key or None,  # type: ignore[arg-type]
             temperature=0.3,
         )
         fallback_llm = ChatGoogleGenerativeAI(
@@ -82,7 +82,7 @@ class ResponseGenerator:
 
         try:
             response = await self.llm_chain.ainvoke(messages)
-            answer = response.content.strip()
+            answer = str(response.content).strip()
             logger.info("response_generation_succeeded")
             return answer
 

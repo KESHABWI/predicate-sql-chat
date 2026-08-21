@@ -97,6 +97,52 @@ class BaseEAVRepository(ABC):
 
         return row
 
+    async def _reconstruct_rows(
+        self,
+        session: AsyncSession,
+        entities: list[Entity],
+    ) -> list[dict[str, Any]]:
+        """Reconstruct flat rows for multiple entities in a single batch query."""
+        if not entities:
+            return []
+
+        entity_ids = [e.entity_id for e in entities]
+        result = await session.execute(
+            select(EntityValue, Attribute)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(EntityValue.entity_id.in_(entity_ids))
+        )
+        rows = result.all()
+
+        entity_attrs: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in entities}
+        for entity_value, attribute in rows:
+            entity_attrs[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
+
+        reconstructed: list[dict[str, Any]] = []
+        for entity in entities:
+            attr_values = entity_attrs.get(entity.entity_id, {})
+            row = {
+                "entity_id": str(entity.entity_id),
+                "entity_name": entity.entity_name,
+                "entity_type": entity.entity_type,
+                "full_name": entity.entity_name,
+                "name": entity.entity_name,
+                **attr_values,
+            }
+            if entity.entity_type == "customer":
+                row["customer_id"] = str(entity.entity_id)
+            elif entity.entity_type == "account":
+                row["account_id"] = str(entity.entity_id)
+                if "belongs_to_customer" in attr_values:
+                    row["customer_id"] = attr_values["belongs_to_customer"]
+            elif entity.entity_type == "loan":
+                row["loan_id"] = str(entity.entity_id)
+                if "belongs_to_account" in attr_values:
+                    row["account_id"] = attr_values["belongs_to_account"]
+            reconstructed.append(row)
+
+        return reconstructed
+
     def _apply_conditions(
         self,
         rows: list[dict[str, Any]],
