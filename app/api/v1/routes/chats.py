@@ -2,14 +2,16 @@
 
 import uuid
 from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import RepositoryError
 from app.db.base import get_async_session
 from app.infrastructure.repositories.chat_history_repository import (
     ChatHistoryRepository,
 )
-from app.core.exceptions import RepositoryError
 
 router = APIRouter(prefix="/chats", tags=["Chat History"])
 repo = ChatHistoryRepository()
@@ -28,23 +30,25 @@ class ChatSessionRename(BaseModel):
 
 
 class ChatSessionResponse(BaseModel):
+    """Response schema for a single chat session."""
+
     session_id: uuid.UUID
     title: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ChatMessageResponse(BaseModel):
+    """Response schema for a single chat message."""
+
     message_id: uuid.UUID
     session_id: uuid.UUID
     role: str
     content: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── API Routes ─────────────────────────────────────────────────────────────
@@ -53,7 +57,7 @@ class ChatMessageResponse(BaseModel):
 @router.get("", response_model=list[ChatSessionResponse])
 async def list_chat_sessions(
     session: AsyncSession = Depends(get_async_session),
-):
+) -> list[ChatSessionResponse]:
     """List all persisted chat sessions sorted by creation time (newest first)."""
     try:
         return await repo.list_sessions(session)
@@ -70,7 +74,7 @@ async def list_chat_sessions(
 async def create_chat_session(
     request: ChatSessionCreate,
     session: AsyncSession = Depends(get_async_session),
-):
+) -> ChatSessionResponse:
     """Create a new chat session with a specified ID and title."""
     try:
         # Check if session already exists
@@ -139,7 +143,7 @@ async def delete_chat_session(
 async def get_chat_messages(
     session_id: uuid.UUID,
     session: AsyncSession = Depends(get_async_session),
-):
+) -> list[ChatMessageResponse]:
     """Get all messages associated with a chat session in chronological order."""
     try:
         existing = await repo.get_session(session, session_id)

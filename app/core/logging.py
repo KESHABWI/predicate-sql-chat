@@ -1,7 +1,9 @@
 """Structured logging setup using structlog."""
 
 import logging
+
 import structlog
+
 from app.core.config import get_settings
 
 

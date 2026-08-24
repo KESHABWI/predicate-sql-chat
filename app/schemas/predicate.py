@@ -1,4 +1,9 @@
-"""Backward compatibility shim re-exporting predicate schemas from domain and infrastructure."""
+"""
+Backward compatibility shim re-exporting predicate schemas from domain and infrastructure.
+
+Import from this module instead of directly from ``app.domain.predicates`` to keep
+consumer code decoupled from internal module locations.
+"""
 
 from app.domain.predicates import (
     ComparisonOperator,

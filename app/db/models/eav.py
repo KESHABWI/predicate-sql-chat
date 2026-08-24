@@ -2,18 +2,20 @@
 
 import uuid
 from datetime import datetime
+
 from sqlalchemy import (
-    String,
-    Text,
-    Numeric,
     Boolean,
     DateTime,
     ForeignKey,
     Index,
+    Numeric,
+    String,
+    Text,
     UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.db.base import Base
 
 
@@ -56,7 +58,7 @@ class Entity(Base):
     )
 
     # All attribute values attached to this entity
-    values: Mapped[list["EntityValue"]] = relationship(
+    values: Mapped[list[EntityValue]] = relationship(
         "EntityValue",
         back_populates="entity",
         cascade="all, delete-orphan",
@@ -101,7 +103,7 @@ class Attribute(Base):
     )
 
     # All values recorded for this attribute
-    values: Mapped[list["EntityValue"]] = relationship(
+    values: Mapped[list[EntityValue]] = relationship(
         "EntityValue",
         back_populates="attribute",
         cascade="all, delete-orphan",
@@ -169,8 +171,8 @@ class EntityValue(Base):
     )
 
     # Relationships
-    entity: Mapped["Entity"] = relationship("Entity", back_populates="values")
-    attribute: Mapped["Attribute"] = relationship("Attribute", back_populates="values")
+    entity: Mapped[Entity] = relationship("Entity", back_populates="values")
+    attribute: Mapped[Attribute] = relationship("Attribute", back_populates="values")
 
     __table_args__ = (
         # One value per entity-attribute pair

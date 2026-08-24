@@ -183,7 +183,7 @@ class BaseEAVRepository(ABC):
 
         try:
             return handler(row_value, condition.value)
-        except TypeError, ValueError:
+        except (TypeError, ValueError):
             return False
 
     @staticmethod

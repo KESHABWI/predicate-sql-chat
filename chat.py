@@ -5,11 +5,11 @@ import asyncio
 import time
 import uuid
 
-from app.db.base import async_session_factory
+from app.application.query_executor import QueryExecutorService
 from app.application.use_cases import ChatUseCase
+from app.db.base import async_session_factory
 from app.infrastructure.llm.fallback_chain import build_fallback_chain
 from app.infrastructure.repositories.eav_repository import EAVRepository
-from app.application.query_executor import QueryExecutorService
 
 # Initialize Use Case and dependencies
 llm_provider = build_fallback_chain()
@@ -22,7 +22,7 @@ chat_use_case = ChatUseCase(
 )
 
 
-async def chat_loop():
+async def chat_loop() -> None:
 
     session_id = str(uuid.uuid4())
 

@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.base import get_async_session
 from app.db.models.eav import Entity
 from app.infrastructure.repositories.eav_repository import EAVRepository
@@ -41,7 +42,7 @@ class SchemaIntrospectionResponse(BaseModel):
 @router.get("", response_model=SchemaIntrospectionResponse)
 async def get_db_schema_metadata(
     session: AsyncSession = Depends(get_async_session),
-):
+) -> SchemaIntrospectionResponse:
     """
     Return EAV schema tables with column metadata and live row counts.
     """

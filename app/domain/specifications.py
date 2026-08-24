@@ -60,17 +60,19 @@ class Specification(ABC, Generic[T]):
         """Human-readable explanation when is_satisfied_by() returns False."""
         return f"{self.__class__.__name__} not satisfied"
 
-    def __and__(self, other: "Specification[T]") -> "AndSpecification[T]":
+    def __and__(self, other: Specification[T]) -> AndSpecification[T]:
         return AndSpecification(self, other)
 
-    def __or__(self, other: "Specification[T]") -> "OrSpecification[T]":
+    def __or__(self, other: Specification[T]) -> OrSpecification[T]:
         return OrSpecification(self, other)
 
-    def __invert__(self) -> "NotSpecification[T]":
+    def __invert__(self) -> NotSpecification[T]:
         return NotSpecification(self)
 
 
 class AndSpecification(Specification[T]):
+    """Composite spec that is satisfied when both left AND right specs are satisfied."""
+
     def __init__(self, left: Specification[T], right: Specification[T]) -> None:
         self._left = left
         self._right = right
@@ -87,6 +89,8 @@ class AndSpecification(Specification[T]):
 
 
 class OrSpecification(Specification[T]):
+    """Composite spec that is satisfied when either left OR right spec is satisfied."""
+
     def __init__(self, left: Specification[T], right: Specification[T]) -> None:
         self._left = left
         self._right = right
@@ -101,6 +105,8 @@ class OrSpecification(Specification[T]):
 
 
 class NotSpecification(Specification[T]):
+    """Composite spec that inverts another specification."""
+
     def __init__(self, spec: Specification[T]) -> None:
         self._spec = spec
 

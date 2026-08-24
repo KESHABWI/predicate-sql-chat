@@ -1,17 +1,17 @@
 """Executes PredicateExpression objects against the EAV database."""
 
-from sqlalchemy import select, and_, or_
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.eav import Entity, Attribute, EntityValue
+from app.core.logging import get_logger
+from app.db.models.eav import Attribute, Entity, EntityValue
 from app.schemas.predicate import (
-    PredicateExpression,
-    FilterCondition,
     ComparisonOperator,
+    FilterCondition,
     LogicalOperator,
+    PredicateExpression,
     QueryResult,
 )
-from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 

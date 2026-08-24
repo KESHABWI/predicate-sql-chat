@@ -1,8 +1,8 @@
 """NLP Parser: converts natural language questions into PredicateExpression objects."""
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langchain_ollama import ChatOllama
 
 from app.core.config import get_settings
@@ -53,6 +53,13 @@ Rules:
 
 
 class NLPParser:
+    """
+    Converts natural language banking questions into PredicateExpression objects.
+
+    Uses an LLM fallback chain (Groq → Gemini → Ollama) with structured output
+    to parse questions, and a plain chat chain for conversational fallback.
+    """
+
     def __init__(self) -> None:
         primary_llm = ChatGroq(
             model=settings.groq_model,
@@ -88,7 +95,11 @@ class NLPParser:
         question: str,
         schema_description: str,
     ) -> PredicateExpression | None:
+        """
+        Convert a natural language question into a PredicateExpression.
 
+        Returns None if the question is out of scope or parsing fails.
+        """
         logger.info(
             "nlp_parsing_started",
             question_preview=question[:80],
@@ -160,7 +171,7 @@ class NLPParser:
         question: str,
         schema_description: str,
     ) -> str:
-
+        """Assemble the user message for the structured output LLM call."""
         return (
             f"SCHEMA:\n"
             f"{schema_description}\n\n"

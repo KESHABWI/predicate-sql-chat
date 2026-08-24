@@ -1,12 +1,14 @@
 """Repository for managing ChatSession and ChatMessage database operations."""
 
 import uuid
-from typing import Sequence
-from sqlalchemy import select, delete, update
+from collections.abc import Sequence
+
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.models.chat_history import ChatSession, ChatMessage
+
 from app.core.exceptions import RepositoryError
 from app.core.logging import get_logger
+from app.db.models.chat_history import ChatMessage, ChatSession
 
 logger = get_logger(__name__)
 

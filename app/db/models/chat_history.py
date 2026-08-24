@@ -2,8 +2,10 @@
 
 import uuid
 from datetime import datetime
-from sqlalchemy import String, Text, DateTime, ForeignKey, Index
+
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.db.base import Base
 
 
@@ -27,7 +29,7 @@ class ChatSession(Base):
     )
 
     # Relationships
-    messages: Mapped[list["ChatMessage"]] = relationship(
+    messages: Mapped[list[ChatMessage]] = relationship(
         "ChatMessage",
         back_populates="session",
         cascade="all, delete-orphan",
@@ -67,7 +69,7 @@ class ChatMessage(Base):
     )
 
     # Relationships
-    session: Mapped["ChatSession"] = relationship(
+    session: Mapped[ChatSession] = relationship(
         "ChatSession",
         back_populates="messages",
     )

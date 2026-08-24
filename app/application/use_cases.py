@@ -15,20 +15,20 @@ The use case:
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import Optional, AsyncIterator
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.query_executor import QueryExecutorService
+from app.application.workflow.graph import build_chat_graph
 from app.core.logging import bind_request_context, clear_request_context, get_logger
 from app.domain.predicates import PredicateExpression, QueryResult
 from app.infrastructure.llm.base import LLMProvider
-from app.infrastructure.repositories.eav_repository import EAVRepository
 from app.infrastructure.repositories.chat_history_repository import (
     ChatHistoryRepository,
 )
-from app.application.query_executor import QueryExecutorService
-from app.application.workflow.graph import build_chat_graph
+from app.infrastructure.repositories.eav_repository import EAVRepository
 
 logger = get_logger(__name__)
 
@@ -38,9 +38,9 @@ class ChatUseCaseResult:
     """Typed result returned by ChatUseCase.handle()."""
 
     answer: str
-    predicate_used: Optional[PredicateExpression]
-    query_result: Optional[QueryResult]
-    error: Optional[str] = None
+    predicate_used: PredicateExpression | None
+    query_result: QueryResult | None
+    error: str | None = None
 
 
 class ChatUseCase:
@@ -180,6 +180,7 @@ class ChatUseCase:
 
         # Generate stream
         async def response_stream_generator() -> AsyncIterator[str]:
+            """Async generator that streams LLM response tokens and persists the full answer."""
             full_response = ""
             try:
                 if predicate is None or query_result is None:

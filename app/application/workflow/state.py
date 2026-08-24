@@ -11,7 +11,6 @@ Design rules:
 
 from __future__ import annotations
 
-from typing import Optional
 from typing_extensions import TypedDict
 
 from app.domain.predicates import PredicateExpression, QueryResult
@@ -28,14 +27,14 @@ class ChatState(TypedDict, total=False):
     schema_description: str
 
     # Populated by parse_predicate_node
-    predicate: Optional[PredicateExpression]
+    predicate: PredicateExpression | None
 
     # Populated by execute_query_node
-    query_result: Optional[QueryResult]
+    query_result: QueryResult | None
 
     # Populated by generate_response_node
     answer: str
 
     # Set by any node to signal early termination.
     # The router checks this after each node.
-    error: Optional[str]
+    error: str | None

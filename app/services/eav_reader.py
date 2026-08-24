@@ -3,8 +3,8 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.eav import Entity, Attribute, EntityValue
 from app.core.logging import get_logger
+from app.db.models.eav import Attribute, Entity, EntityValue
 
 logger = get_logger(__name__)
 

@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import re
-from typing import AsyncIterator
-from app.infrastructure.llm.base import LLMProvider
+from collections.abc import AsyncIterator
+
 from app.domain.predicates import (
     ComparisonOperator,
-    PredicateExpression,
     FilterCondition,
+    PredicateExpression,
     QueryResult,
 )
+from app.infrastructure.llm.base import LLMProvider
 
 
 class SimulatedProvider(LLMProvider):

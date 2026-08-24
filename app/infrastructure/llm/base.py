@@ -16,7 +16,8 @@ Adding a new provider
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Protocol, runtime_checkable
 
 from app.domain.predicates import PredicateExpression, QueryResult
 

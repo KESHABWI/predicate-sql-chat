@@ -12,7 +12,8 @@ loans) which fetch all rows of a type, then filter in Python (EAV tradeoff).
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from sqlalchemy import Column
 from sqlalchemy.sql.elements import ColumnElement
@@ -52,10 +53,11 @@ def _neq(a: Any, b: Any) -> bool:
 
 
 def _numeric_compare(a: Any, b: Any, op: str) -> bool:
+    """Compare two values numerically using the given operator string."""
     try:
         fa, fb = float(a), float(b)
-        return {">": fa > fb, ">=": fa >= fb, "<": fa < fb, "<=": fa <= fb}[op]
-    except TypeError, ValueError:
+        return {">":fa > fb, ">=": fa >= fb, "<": fa < fb, "<=": fa <= fb}[op]
+    except (TypeError, ValueError):
         return False
 
 
@@ -70,11 +72,12 @@ def _in(a: Any, b: Any) -> bool:
 
 
 def _between(a: Any, b: Any) -> bool:
+    """Return True if a is numerically between b[0] and b[1] inclusive."""
     try:
         fa = float(a)
         low, high = float(b[0]), float(b[1])
         return low <= fa <= high
-    except TypeError, ValueError, IndexError:
+    except (TypeError, ValueError, IndexError):
         return False
 
 

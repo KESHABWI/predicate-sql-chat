@@ -1,9 +1,10 @@
 """Generates natural language answers from query results using the LLM."""
 
 import json
+
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langchain_ollama import ChatOllama
 
 from app.core.config import get_settings

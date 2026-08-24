@@ -4,9 +4,10 @@ A ChatGPT-class banking assistant powered by a predicate logic SQL pipeline.
 """
 
 import uuid
-from typing import Literal
-import streamlit as st
 from pathlib import Path
+from typing import Literal
+
+import streamlit as st
 
 from streamlit_app.api_client import APIClient, APIConnectionError, APIResponseError
 

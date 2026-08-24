@@ -10,6 +10,7 @@ Replaces the old app/services/eav_reader.py with a typed repository that:
 from __future__ import annotations
 
 from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +24,11 @@ logger = get_logger(__name__)
 class EAVRepository(BaseEAVRepository):
     """Schema introspection and metadata access over the EAV store."""
 
-    async def get_by_predicate(self, predicate, session):  # type: ignore[override]
+    async def get_by_predicate(
+        self,
+        predicate: PredicateExpression,  # type: ignore[override]
+        session: AsyncSession,
+    ) -> list[dict[str, Any]]:
         # EAVRepository is not used for predicate execution;
         # it is a schema/metadata reader only.
         raise NotImplementedError("Use EntityRepository for predicate execution.")
@@ -107,7 +112,12 @@ class EAVRepository(BaseEAVRepository):
         session: AsyncSession,
         term: str,
     ) -> str | None:
-        """Look up what a natural language term maps to in the synonym table."""
+        """
+        Look up what a natural language term maps to in the synonym table.
+
+        NOTE: This performs 3 sequential DB round-trips (term attr → value → entity).
+        Consider caching results at the use-case level for high-traffic scenarios.
+        """
         attr_result = await session.execute(
             select(Attribute).where(Attribute.attribute_name == "term")
         )

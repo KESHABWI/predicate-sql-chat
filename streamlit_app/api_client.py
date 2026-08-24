@@ -1,8 +1,10 @@
 """FastAPI backend API client for the Streamlit UI application."""
 
-import os
 import json
-from typing import Generator, Any, Dict, List
+import os
+from collections.abc import Generator
+from typing import Any
+
 import httpx
 
 # Load backend URL from environment, fallback to localhost:8000
@@ -44,7 +46,7 @@ class APIClient:
         except Exception:
             return False
 
-    def list_sessions(self) -> List[Dict[str, Any]]:
+    def list_sessions(self) -> list[dict[str, Any]]:
         """List all chat sessions."""
         try:
             response = self._client.get(f"{self.base_url}/chats")
@@ -56,7 +58,7 @@ class APIClient:
                 "Unable to reach the server. Please check connection."
             ) from exc
 
-    def create_session(self, session_id: str, title: str) -> Dict[str, Any]:
+    def create_session(self, session_id: str, title: str) -> dict[str, Any]:
         """Create a new chat session."""
         try:
             payload = {"session_id": session_id, "title": title}
@@ -88,7 +90,7 @@ class APIClient:
         except httpx.RequestError as exc:
             raise APIConnectionError("Unable to reach the server.") from exc
 
-    def get_messages(self, session_id: str) -> List[Dict[str, Any]]:
+    def get_messages(self, session_id: str) -> list[dict[str, Any]]:
         """Fetch all messages for a session."""
         try:
             response = self._client.get(
@@ -100,7 +102,7 @@ class APIClient:
         except httpx.RequestError as exc:
             raise APIConnectionError("Unable to reach the server.") from exc
 
-    def get_schema(self) -> Dict[str, Any]:
+    def get_schema(self) -> dict[str, Any]:
         """Fetch EAV database schema metadata."""
         try:
             response = self._client.get(f"{self.base_url}/schema")
@@ -114,7 +116,7 @@ class APIClient:
         self,
         session_id: str,
         question: str,
-    ) -> Generator[Dict[str, Any], None, None]:
+    ) -> Generator[dict[str, Any]]:
         """
         Send question to streaming endpoint and yield parsed Server-Sent Events.
 

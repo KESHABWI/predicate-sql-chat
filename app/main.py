@@ -1,21 +1,21 @@
 """FastAPI application entry point with lifespan startup sequence."""
 
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.core.config import get_settings
-from app.core.logging import setup_logging, get_logger
-from app.db.base import async_engine, async_session_factory, Base
-from app.db.seed import seed_database
-
-# Register ORM models so Base.metadata includes all tables before create_all
-from app.db.models.eav import Entity, Attribute, EntityValue  # noqa: F401
-from app.db.models.chat_history import ChatSession, ChatMessage  # noqa: F401
 from app.api.v1.routes.chat import router as chat_router
 from app.api.v1.routes.chats import router as chats_router
 from app.api.v1.routes.schema import router as schema_router
+from app.core.config import get_settings
+from app.core.logging import get_logger, setup_logging
+from app.db.base import Base, async_engine, async_session_factory
+from app.db.models.chat_history import ChatMessage, ChatSession  # noqa: F401
 
+# Register ORM models so Base.metadata includes all tables before create_all
+from app.db.models.eav import Attribute, Entity, EntityValue  # noqa: F401
+from app.db.seed import seed_database
 
 settings = get_settings()
 logger = get_logger(__name__)

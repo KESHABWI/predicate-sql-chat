@@ -4,14 +4,15 @@ Data reflects NovBank International's Nepal operations with a mix of
 Nepali, and international customers — all realistic, fictional data.
 """
 
-import uuid
 import json
+import uuid
 from datetime import datetime
-from sqlalchemy import select, func
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.eav import Entity, Attribute, EntityValue
 from app.core.logging import get_logger
+from app.db.models.eav import Attribute, Entity, EntityValue
 
 logger = get_logger(__name__)
 
@@ -1618,11 +1619,12 @@ async def seed_database(session: AsyncSession) -> None:
 
 
 if __name__ == "__main__":
-    import sys
     import asyncio
-    from app.db.base import async_engine, async_session_factory, Base
-    from app.db.models.eav import Entity, Attribute, EntityValue  # noqa: F401
-    from app.db.models.chat_history import ChatSession, ChatMessage  # noqa: F401
+    import sys
+
+    from app.db.base import Base, async_engine, async_session_factory
+    from app.db.models.chat_history import ChatMessage, ChatSession  # noqa: F401
+    from app.db.models.eav import Attribute, Entity, EntityValue  # noqa: F401
 
     async def main():
         if "--reset" in sys.argv:

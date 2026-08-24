@@ -9,7 +9,7 @@ can transparently route to the next provider.
 from __future__ import annotations
 
 import json
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_groq import ChatGroq

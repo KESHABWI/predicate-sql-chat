@@ -1,18 +1,20 @@
+"""FastAPI route for natural language chat questions and streaming responses."""
 import json
 import time
 import uuid
 from functools import lru_cache
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.query_executor import QueryExecutorService
+from app.application.use_cases import ChatUseCase
 from app.core.logging import get_logger
 from app.db.base import get_async_session
-from app.schemas.chat import ChatRequest, ChatResponse
-from app.application.use_cases import ChatUseCase
 from app.infrastructure.llm.fallback_chain import build_fallback_chain
 from app.infrastructure.repositories.eav_repository import EAVRepository
-from app.application.query_executor import QueryExecutorService
+from app.schemas.chat import ChatRequest, ChatResponse
 
 logger = get_logger(__name__)
 router = APIRouter()
