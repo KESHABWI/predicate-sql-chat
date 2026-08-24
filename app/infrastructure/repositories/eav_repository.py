@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.db.models.eav import Attribute, Entity, EntityValue
+from app.domain.predicates import PredicateExpression
 from app.infrastructure.repositories.base import BaseEAVRepository
 
 logger = get_logger(__name__)

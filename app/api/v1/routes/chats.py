@@ -60,7 +60,8 @@ async def list_chat_sessions(
 ) -> list[ChatSessionResponse]:
     """List all persisted chat sessions sorted by creation time (newest first)."""
     try:
-        return await repo.list_sessions(session)
+        sessions = await repo.list_sessions(session)
+        return [ChatSessionResponse.model_validate(s) for s in sessions]
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -84,11 +85,12 @@ async def create_chat_session(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Chat session {request.session_id} already exists.",
             )
-        return await repo.create_session(
+        created = await repo.create_session(
             session=session,
             session_id=request.session_id,
             title=request.title,
         )
+        return ChatSessionResponse.model_validate(created)
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -152,7 +154,8 @@ async def get_chat_messages(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Chat session {session_id} not found.",
             )
-        return await repo.get_messages(session, session_id)
+        messages = await repo.get_messages(session, session_id)
+        return [ChatMessageResponse.model_validate(m) for m in messages]
     except RepositoryError as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
