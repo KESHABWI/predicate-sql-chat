@@ -114,80 +114,59 @@ class EAVRepository(BaseEAVRepository):
         term: str,
     ) -> str | None:
         """
-        Look up what a natural language term maps to in the synonym table.
-
-        NOTE: This performs 3 sequential DB round-trips (term attr → value → entity).
-        Consider caching results at the use-case level for high-traffic scenarios.
+        Look up what a natural language term maps to in the synonym table in a single query.
         """
-        attr_result = await session.execute(
-            select(Attribute).where(Attribute.attribute_name == "term")
-        )
-        term_attr = attr_result.scalar_one_or_none()
-        if term_attr is None:
-            return None
-
-        value_result = await session.execute(
-            select(EntityValue).where(
-                EntityValue.attribute_id == term_attr.attribute_id,
-                EntityValue.string_value == term.lower(),
+        stmt = (
+            select(EntityValue.string_value)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(
+                Attribute.attribute_name == "maps_to",
+                EntityValue.entity_id.in_(
+                    select(EntityValue.entity_id)
+                    .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+                    .where(
+                        Attribute.attribute_name == "term",
+                        EntityValue.string_value == term.lower(),
+                    )
+                ),
             )
         )
-        term_value = value_result.scalar_one_or_none()
-        if term_value is None:
-            return None
-
-        entity = await session.get(Entity, term_value.entity_id)
-        if entity is None:
-            return None
-
-        return await self._get_single_attribute(session, entity, "maps_to")
+        result = await session.execute(stmt)
+        val = result.scalar_one_or_none()
+        return str(val) if val is not None else None
 
     async def _get_table_columns(
         self,
         session: AsyncSession,
         table_name: str,
     ) -> list[dict[str, Any]]:
-        """Get all column metadata entities for a given table name in a single query."""
-        attr_result = await session.execute(
-            select(Attribute).where(Attribute.attribute_name == "column_belongs_to")
-        )
-        belongs_to_attr = attr_result.scalar_one_or_none()
-        if belongs_to_attr is None:
-            return []
-
-        value_result = await session.execute(
-            select(EntityValue).where(
-                EntityValue.attribute_id == belongs_to_attr.attribute_id,
-                EntityValue.string_value == table_name,
-            )
-        )
-        column_values = value_result.scalars().all()
-        if not column_values:
-            return []
-
-        col_entity_ids = [cv.entity_id for cv in column_values]
-        entities_result = await session.execute(
-            select(Entity).where(
-                Entity.entity_id.in_(col_entity_ids),
-                Entity.entity_type == "column",
-            )
-        )
-        col_entities = list(entities_result.scalars().all())
-        if not col_entities:
-            return []
-
-        vals_result = await session.execute(
-            select(EntityValue, Attribute)
+        """Get all column metadata entities for a given table name in a single batched query."""
+        stmt = (
+            select(EntityValue, Attribute, Entity.entity_id)
             .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
-            .where(EntityValue.entity_id.in_([e.entity_id for e in col_entities]))
+            .join(Entity, Entity.entity_id == EntityValue.entity_id)
+            .where(
+                Entity.entity_type == "column",
+                Entity.entity_id.in_(
+                    select(EntityValue.entity_id)
+                    .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+                    .where(
+                        Attribute.attribute_name == "column_belongs_to",
+                        EntityValue.string_value == table_name,
+                    )
+                ),
+            )
         )
+        vals_result = await session.execute(stmt)
         all_vals = vals_result.all()
 
-        col_attrs_map: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in col_entities}
-        for entity_value, attribute in all_vals:
-            col_attrs_map[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
+        col_attrs_map: dict[Any, dict[str, Any]] = {}
+        for entity_value, attribute, entity_id in all_vals:
+            if entity_id not in col_attrs_map:
+                col_attrs_map[entity_id] = {}
+            col_attrs_map[entity_id][attribute.attribute_name] = self._extract_value(entity_value)
 
-        return [col_attrs_map.get(e.entity_id, {}) for e in col_entities]
+        return list(col_attrs_map.values())
 
     async def _get_single_attribute(
         self,

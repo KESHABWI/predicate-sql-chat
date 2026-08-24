@@ -1,19 +1,22 @@
+"""Unit tests for domain specification rules validating PredicateExpressions."""
+
 from app.domain.predicates import (
-    PredicateExpression,
-    FilterCondition,
     ComparisonOperator,
+    FilterCondition,
+    PredicateExpression,
 )
 from app.domain.specifications import (
-    AllowedTableSpec,
-    NoRawSQLTokensSpec,
-    NoBannedFieldsSpec,
-    LimitBoundsSpec,
-    ValidOperatorSpec,
     PREDICATE_VALID_SPEC,
+    AllowedTableSpec,
+    LimitBoundsSpec,
+    NoBannedFieldsSpec,
+    NoRawSQLTokensSpec,
+    ValidOperatorSpec,
 )
 
 
-def test_allowed_table_spec():
+def test_allowed_table_spec() -> None:
+    """Test allowed table specification against whitelist."""
     spec = AllowedTableSpec()
 
     # Valid tables
@@ -27,7 +30,8 @@ def test_allowed_table_spec():
     assert "not allowed" in spec.reason(pred)
 
 
-def test_no_raw_sql_tokens_spec():
+def test_no_raw_sql_tokens_spec() -> None:
+    """Test SQL injection token prevention in predicate fields and values."""
     spec = NoRawSQLTokensSpec()
 
     # Clean predicate
@@ -68,7 +72,8 @@ def test_no_raw_sql_tokens_spec():
     assert spec.is_satisfied_by(pred) is False
 
 
-def test_no_banned_fields_spec():
+def test_no_banned_fields_spec() -> None:
+    """Test banned field prevention in select fields (e.g. national_id)."""
     spec = NoBannedFieldsSpec()
 
     # Clean select fields
@@ -80,7 +85,8 @@ def test_no_banned_fields_spec():
     assert spec.is_satisfied_by(pred) is False
 
 
-def test_limit_bounds_spec():
+def test_limit_bounds_spec() -> None:
+    """Test query limit bounds specification."""
     spec = LimitBoundsSpec()
 
     # Valid limit
@@ -96,7 +102,8 @@ def test_limit_bounds_spec():
     assert spec.is_satisfied_by(pred) is False
 
 
-def test_valid_operator_spec():
+def test_valid_operator_spec() -> None:
+    """Test valid comparison operator specification."""
     spec = ValidOperatorSpec()
 
     # Valid operators
@@ -109,7 +116,8 @@ def test_valid_operator_spec():
     assert spec.is_satisfied_by(pred) is True
 
 
-def test_composite_predicate_valid_spec():
+def test_composite_predicate_valid_spec() -> None:
+    """Test composite specification validating table, fields, limit, and safety."""
     # Valid
     pred = PredicateExpression(
         table="customers",

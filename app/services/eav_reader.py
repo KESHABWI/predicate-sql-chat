@@ -44,20 +44,33 @@ class EAVReader:
         session: AsyncSession,
         entity_type: str,
     ) -> list[dict]:
-        """Fetch all entities of a given type with their attributes."""
+        """Fetch all entities of a given type with their attributes in a batched query."""
         result = await session.execute(
             select(Entity).where(Entity.entity_type == entity_type)
         )
-        entities = result.scalars().all()
+        entities = list(result.scalars().all())
+        if not entities:
+            return []
+
+        entity_ids = [e.entity_id for e in entities]
+        val_result = await session.execute(
+            select(EntityValue, Attribute)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(EntityValue.entity_id.in_(entity_ids))
+        )
+        rows = val_result.all()
+
+        attrs_map: dict = {e.entity_id: {} for e in entities}
+        for entity_value, attribute in rows:
+            attrs_map[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
 
         output = []
         for entity in entities:
-            attributes = await self._get_attribute_values(session, entity)
             output.append(
                 {
                     "entity_name": entity.entity_name,
                     "entity_type": entity.entity_type,
-                    "attributes": attributes,
+                    "attributes": attrs_map.get(entity.entity_id, {}),
                 }
             )
 
@@ -102,36 +115,33 @@ class EAVReader:
         session: AsyncSession,
         table_name: str,
     ) -> list[dict]:
-        """Get all columns for a given table name."""
-        attr_result = await session.execute(
-            select(Attribute).where(Attribute.attribute_name == "column_belongs_to")
-        )
-        belongs_to_attr = attr_result.scalar_one_or_none()
-        if belongs_to_attr is None:
-            return []
-
-        value_result = await session.execute(
-            select(EntityValue).where(
-                EntityValue.attribute_id == belongs_to_attr.attribute_id,
-                EntityValue.string_value == table_name,
+        """Get all columns for a given table name in a single batched query."""
+        stmt = (
+            select(EntityValue, Attribute, Entity.entity_id)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .join(Entity, Entity.entity_id == EntityValue.entity_id)
+            .where(
+                Entity.entity_type == "column",
+                Entity.entity_id.in_(
+                    select(EntityValue.entity_id)
+                    .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+                    .where(
+                        Attribute.attribute_name == "column_belongs_to",
+                        EntityValue.string_value == table_name,
+                    )
+                ),
             )
         )
-        column_values = value_result.scalars().all()
+        vals_result = await session.execute(stmt)
+        all_vals = vals_result.all()
 
-        columns = []
-        for col_value in column_values:
-            entity_result = await session.execute(
-                select(Entity).where(
-                    Entity.entity_id == col_value.entity_id,
-                    Entity.entity_type == "column",
-                )
-            )
-            entity = entity_result.scalar_one_or_none()
-            if entity is None:
-                continue
-            attributes = await self._get_attribute_values(session, entity)
-            columns.append(attributes)
+        col_attrs_map: dict = {}
+        for entity_value, attribute, entity_id in all_vals:
+            if entity_id not in col_attrs_map:
+                col_attrs_map[entity_id] = {}
+            col_attrs_map[entity_id][attribute.attribute_name] = self._extract_value(entity_value)
 
+        columns = list(col_attrs_map.values())
         logger.info("columns_fetched", table_name=table_name, count=len(columns))
         return columns
 

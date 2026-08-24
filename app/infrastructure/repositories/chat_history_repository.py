@@ -131,6 +131,46 @@ class ChatHistoryRepository:
                 cause=exc,
             ) from exc
 
+    async def create_messages(
+        self,
+        session: AsyncSession,
+        session_id: uuid.UUID,
+        messages: list[tuple[str, str]],
+    ) -> list[ChatMessage]:
+        """Save multiple messages associated with a chat session in a single transaction."""
+        if not messages:
+            return []
+        try:
+            chat_sess = await self.get_session(session, session_id)
+            if chat_sess is None:
+                first_content = messages[0][1]
+                title = (
+                    first_content[:30] + "..."
+                    if len(first_content) > 30
+                    else first_content
+                )
+                await self.create_session(session, session_id, title)
+
+            created_msgs: list[ChatMessage] = []
+            for role, content in messages:
+                msg = ChatMessage(session_id=session_id, role=role, content=content)
+                session.add(msg)
+                created_msgs.append(msg)
+
+            await session.commit()
+            logger.debug(
+                "chat_messages_batch_created",
+                session_id=str(session_id),
+                count=len(created_msgs),
+            )
+            return created_msgs
+        except Exception as exc:
+            await session.rollback()
+            raise RepositoryError(
+                f"Failed to batch create chat messages for session {session_id}: {exc}",
+                cause=exc,
+            ) from exc
+
     async def get_messages(
         self,
         session: AsyncSession,

@@ -1,10 +1,14 @@
-import pytest
+"""Unit tests for individual LLM provider integrations (Groq, Gemini, Ollama)."""
+
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
 from app.core.exceptions import ProviderUnavailableError
 from app.domain.predicates import PredicateExpression, QueryResult
 from app.infrastructure.llm.structured_output import (
-    PredicateExpressionStructured,
     FilterConditionStructured,
+    PredicateExpressionStructured,
 )
 
 # Ensure we mock the settings or environment keys before importing/instantiating
@@ -15,14 +19,17 @@ with patch.dict(
         "GEMINI_API_KEY": "mock-gemini-key",
     },
 ):
-    from app.infrastructure.llm.groq_provider import GroqProvider
     from app.infrastructure.llm.gemini_provider import GeminiProvider
+    from app.infrastructure.llm.groq_provider import GroqProvider
     from app.infrastructure.llm.ollama_provider import OllamaProvider
 
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.llm.groq_provider.ChatGroq")
-async def test_groq_provider_generate_predicate_success(mock_chat_groq):
+async def test_groq_provider_generate_predicate_success(
+    mock_chat_groq: MagicMock,
+) -> None:
+    """Test successful predicate generation with Groq structured output."""
     mock_llm_instance = MagicMock()
     mock_chat_groq.return_value = mock_llm_instance
 
@@ -55,7 +62,8 @@ async def test_groq_provider_generate_predicate_success(mock_chat_groq):
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.llm.groq_provider.ChatGroq")
-async def test_groq_provider_unavailable(mock_chat_groq):
+async def test_groq_provider_unavailable(mock_chat_groq: MagicMock) -> None:
+    """Test ProviderUnavailableError is raised on Groq API connection error."""
     mock_llm_instance = MagicMock()
     mock_chat_groq.return_value = mock_llm_instance
 
@@ -74,7 +82,10 @@ async def test_groq_provider_unavailable(mock_chat_groq):
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.llm.gemini_provider.ChatGoogleGenerativeAI")
-async def test_gemini_provider_generate_response_success(mock_chat_gemini):
+async def test_gemini_provider_generate_response_success(
+    mock_chat_gemini: MagicMock,
+) -> None:
+    """Test Gemini provider natural language response generation."""
     mock_pred_llm = MagicMock()
     mock_chat_llm = AsyncMock()
     mock_chat_gemini.side_effect = [mock_pred_llm, mock_chat_llm]
@@ -93,7 +104,8 @@ async def test_gemini_provider_generate_response_success(mock_chat_gemini):
 
 @pytest.mark.asyncio
 @patch("app.infrastructure.llm.ollama_provider.ChatOllama")
-async def test_ollama_provider_chat_success(mock_chat_ollama):
+async def test_ollama_provider_chat_success(mock_chat_ollama: MagicMock) -> None:
+    """Test Ollama conversational chat fallback invocation."""
     mock_pred_llm = MagicMock()
     mock_chat_llm = AsyncMock()
     mock_chat_ollama.side_effect = [mock_pred_llm, mock_chat_llm]

@@ -35,6 +35,16 @@ class APIClient:
         self.base_url = base_url.rstrip("/")
         self._client = httpx.Client(timeout=10.0)
 
+    def close(self) -> None:
+        """Close the underlying HTTP client session."""
+        self._client.close()
+
+    def __enter__(self) -> "APIClient":
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
     def check_health(self) -> bool:
         """Verify if the backend service is up and running."""
         try:
@@ -43,7 +53,7 @@ class APIClient:
                 f"{self.base_url.replace('/api/v1', '')}/health", timeout=2.0
             )
             return response.status_code == 200
-        except Exception:
+        except (httpx.RequestError, Exception):
             return False
 
     def list_sessions(self) -> list[dict[str, Any]]:
@@ -116,7 +126,7 @@ class APIClient:
         self,
         session_id: str,
         question: str,
-    ) -> Generator[dict[str, Any]]:
+    ) -> Generator[dict[str, Any], None, None]:
         """
         Send question to streaming endpoint and yield parsed Server-Sent Events.
 

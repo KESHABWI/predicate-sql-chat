@@ -149,19 +149,21 @@ class BaseEAVRepository(ABC):
         conditions: list[FilterCondition],
         logical_operator: LogicalOperator,
     ) -> list[dict[str, Any]]:
-        """Filter rows in Python using PYTHON_OPERATOR_HANDLERS dispatch table."""
+        """Filter rows in Python using PYTHON_OPERATOR_HANDLERS dispatch table with short-circuit evaluation."""
         if not conditions:
             return rows
 
-        def matches(row: dict[str, Any]) -> bool:
-            results = [self._check_condition(row, cond) for cond in conditions]
-            return (
-                all(results)
-                if logical_operator == LogicalOperator.AND
-                else any(results)
-            )
-
-        return [row for row in rows if matches(row)]
+        if logical_operator == LogicalOperator.AND:
+            return [
+                row
+                for row in rows
+                if all(self._check_condition(row, cond) for cond in conditions)
+            ]
+        return [
+            row
+            for row in rows
+            if any(self._check_condition(row, cond) for cond in conditions)
+        ]
 
     def _check_condition(
         self,

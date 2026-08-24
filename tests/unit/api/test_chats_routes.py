@@ -1,4 +1,8 @@
+"""Unit tests for chat sessions and history CRUD API routes."""
+
 import uuid
+from collections.abc import AsyncGenerator
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -9,7 +13,8 @@ from app.main import app
 
 
 @pytest_asyncio.fixture
-async def api_client():
+async def api_client() -> AsyncGenerator[AsyncClient, None]:
+    """Fixture providing an in-memory SQLite AsyncClient for testing API endpoints."""
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 
     async with engine.begin() as conn:
@@ -21,7 +26,7 @@ async def api_client():
         class_=AsyncSession,
     )
 
-    async def override_get_async_session():
+    async def override_get_async_session() -> AsyncGenerator[AsyncSession, None]:
         async with session_factory() as session:
             yield session
 
@@ -36,7 +41,8 @@ async def api_client():
 
 
 @pytest.mark.asyncio
-async def test_chats_crud_flow(api_client: AsyncClient):
+async def test_chats_crud_flow(api_client: AsyncClient) -> None:
+    """Test full CRUD lifecycle of chat sessions and messages."""
     # 1. List initially empty
     resp = await api_client.get("/api/v1/chats")
     assert resp.status_code == 200

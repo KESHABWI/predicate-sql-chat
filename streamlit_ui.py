@@ -122,35 +122,35 @@ if "schema" not in st.session_state:
 # ── Helpers ────────────────────────────────────────────────────────────────
 
 
-def load_sessions():
+def load_sessions() -> None:
     try:
         st.session_state.sessions = client.list_sessions()
-    except APIConnectionError, APIResponseError:
+    except (APIConnectionError, APIResponseError):
         st.session_state.sessions = []
 
 
-def load_messages(session_id: str):
+def load_messages(session_id: str) -> None:
     try:
         msgs = client.get_messages(session_id)
         st.session_state.messages = [
             {"role": m["role"], "content": m["content"], "meta": None} for m in msgs
         ]
-    except APIConnectionError, APIResponseError:
+    except (APIConnectionError, APIResponseError):
         st.session_state.messages = []
 
 
-def start_new_chat():
+def start_new_chat() -> None:
     new_id = str(uuid.uuid4())
     st.session_state.active_session_id = new_id
     st.session_state.messages = []
 
 
-def switch_session(session_id: str):
+def switch_session(session_id: str) -> None:
     st.session_state.active_session_id = session_id
     load_messages(session_id)
 
 
-def delete_session(session_id: str):
+def delete_session(session_id: str) -> None:
     try:
         client.delete_session(session_id)
         if st.session_state.active_session_id == session_id:
@@ -217,7 +217,7 @@ def _bubble_html(
         )
 
 
-def render_message(role: str, content: str, meta: dict | None = None):
+def render_message(role: str, content: str, meta: dict | None = None) -> None:
     """Render a single chat message bubble using st.html() to avoid markdown parser interference."""
     st.html(_bubble_html(role, content, meta))
 
@@ -304,8 +304,8 @@ with st.sidebar:
         if st.session_state.schema is None and is_healthy:
             try:
                 st.session_state.schema = client.get_schema()
-            except Exception:
-                pass
+            except (APIConnectionError, APIResponseError):
+                st.session_state.schema = None
 
         if st.session_state.schema:
             import html as html_lib

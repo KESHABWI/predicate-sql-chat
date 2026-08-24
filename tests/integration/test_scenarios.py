@@ -1,21 +1,25 @@
+"""Integration scenario tests verifying business domain queries, synonyms, and NL parsing."""
+
 import os
+from collections.abc import AsyncGenerator, AsyncIterator
+
 import pytest
 import pytest_asyncio
-from typing import AsyncIterator
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.application.query_executor import QueryExecutorService
+from app.application.use_cases import ChatUseCase
 from app.db.base import Base
 from app.db.seed import seed_database
+from app.domain.predicates import (
+    ComparisonOperator,
+    FilterCondition,
+    PredicateExpression,
+    QueryResult,
+)
 from app.infrastructure.llm.base import LLMProvider
 from app.infrastructure.llm.fallback_chain import build_fallback_chain
 from app.infrastructure.repositories.eav_repository import EAVRepository
-from app.application.query_executor import QueryExecutorService
-from app.application.use_cases import ChatUseCase
-from app.domain.predicates import (
-    ComparisonOperator,
-    PredicateExpression,
-    FilterCondition,
-    QueryResult,
-)
 
 
 # A rule-based LLM provider for scenarios to ensure fast, deterministic tests
@@ -171,8 +175,8 @@ class ScenarioLLMProvider(LLMProvider):
 
 
 @pytest_asyncio.fixture
-async def test_session():
-    # Setup in-memory sqlite db
+async def test_session() -> AsyncGenerator[AsyncSession, None]:
+    """Provide an in-memory SQLite session with seeded EAV data."""
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 
     async with engine.begin() as conn:
@@ -192,7 +196,8 @@ async def test_session():
 
 
 @pytest.fixture
-def chat_use_case():
+def chat_use_case() -> ChatUseCase:
+    """Provide ChatUseCase configured with the ScenarioLLMProvider."""
     real_llm = None
     try:
         real_llm = build_fallback_chain()
@@ -211,7 +216,10 @@ def chat_use_case():
 
 
 @pytest.mark.asyncio
-async def test_scenario_greeting(test_session, chat_use_case):
+async def test_scenario_greeting(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
+    """Scenario 1: Greeting or general chat should not generate database queries."""
     """Scenario 1: Greeting or general chat should not generate database queries."""
     result = await chat_use_case.handle(
         question="Hello, who are you?",
@@ -230,7 +238,9 @@ async def test_scenario_greeting(test_session, chat_use_case):
 
 
 @pytest.mark.asyncio
-async def test_scenario_out_of_scope(test_session, chat_use_case):
+async def test_scenario_out_of_scope(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
     """Scenario 2: Out of scope questions should return fallback chat response without querying DB."""
     result = await chat_use_case.handle(
         question="What is the capital of Nepal?",
@@ -245,7 +255,9 @@ async def test_scenario_out_of_scope(test_session, chat_use_case):
 
 
 @pytest.mark.asyncio
-async def test_scenario_nepal_customers(test_session, chat_use_case):
+async def test_scenario_nepal_customers(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
     """Scenario 3: Find all customers from Nepal."""
     result = await chat_use_case.handle(
         question="Show me all customers from Nepal",
@@ -275,7 +287,9 @@ async def test_scenario_nepal_customers(test_session, chat_use_case):
 
 
 @pytest.mark.asyncio
-async def test_scenario_aarav_sharma_info(test_session, chat_use_case):
+async def test_scenario_aarav_sharma_info(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
     """Scenario 4: Retrieve information for a specific customer (Aarav Sharma)."""
     result = await chat_use_case.handle(
         question="Aarav Sharma information",
@@ -301,7 +315,9 @@ async def test_scenario_aarav_sharma_info(test_session, chat_use_case):
 
 
 @pytest.mark.asyncio
-async def test_scenario_overdue_loans(test_session, chat_use_case):
+async def test_scenario_overdue_loans(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
     """Scenario 5: Identify customers with overdue loans."""
     result = await chat_use_case.handle(
         question="Which customers have overdue loans?",
@@ -328,7 +344,9 @@ async def test_scenario_overdue_loans(test_session, chat_use_case):
 
 
 @pytest.mark.asyncio
-async def test_scenario_high_balance_checking(test_session, chat_use_case):
+async def test_scenario_high_balance_checking(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
     """Scenario 6: Compound filter for checking accounts with balance > 10000."""
     result = await chat_use_case.handle(
         question="Find checking accounts with balance greater than 10000",
@@ -363,7 +381,9 @@ async def test_scenario_high_balance_checking(test_session, chat_use_case):
 
 
 @pytest.mark.asyncio
-async def test_scenario_nepali_synonym_bachat_khata(test_session, chat_use_case):
+async def test_scenario_nepali_synonym_bachat_khata(
+    test_session: AsyncSession, chat_use_case: ChatUseCase
+) -> None:
     """Scenario 7: Use local Nepali synonyms 'bachat khata' (savings account)."""
     result = await chat_use_case.handle(
         question="Show me all active bachat khata",

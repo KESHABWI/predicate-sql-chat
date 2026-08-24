@@ -1,12 +1,17 @@
-import pytest
+"""Unit tests for the LLM Provider fallback chain."""
+
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
 from app.core.exceptions import NoValidProviderError, ProviderUnavailableError
 from app.infrastructure.llm.base import LLMProvider
 from app.infrastructure.llm.fallback_chain import FallbackChain
 
 
 @pytest.mark.asyncio
-async def test_fallback_chain_first_success():
+async def test_fallback_chain_first_success() -> None:
+    """Test fallback chain returns immediately when first provider succeeds."""
     mock_provider_1 = MagicMock(spec=LLMProvider)
     mock_provider_1.chat = AsyncMock(return_value="Answer from Provider 1")
 
@@ -22,7 +27,8 @@ async def test_fallback_chain_first_success():
 
 
 @pytest.mark.asyncio
-async def test_fallback_chain_fallback_success():
+async def test_fallback_chain_fallback_success() -> None:
+    """Test fallback chain tries next provider on ProviderUnavailableError."""
     mock_provider_1 = MagicMock(spec=LLMProvider)
     mock_provider_1.chat = AsyncMock(side_effect=ProviderUnavailableError("provider1"))
 
@@ -38,7 +44,8 @@ async def test_fallback_chain_fallback_success():
 
 
 @pytest.mark.asyncio
-async def test_fallback_chain_all_fail():
+async def test_fallback_chain_all_fail() -> None:
+    """Test NoValidProviderError is raised when all providers fail."""
     mock_provider_1 = MagicMock(spec=LLMProvider)
     mock_provider_1.chat = AsyncMock(side_effect=ProviderUnavailableError("provider1"))
 

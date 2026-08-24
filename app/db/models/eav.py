@@ -192,12 +192,19 @@ class EntityValue(Base):
     )
 
     def __repr__(self) -> str:
-        populated_value = (
-            self.string_value
-            or self.text_value
-            or self.number_value
-            or self.boolean_value
-            or self.date_value
-            or self.json_value
+        populated_value = next(
+            (
+                v
+                for v in (
+                    self.string_value,
+                    self.text_value,
+                    self.number_value,
+                    self.boolean_value,
+                    self.date_value,
+                    self.json_value,
+                )
+                if v is not None
+            ),
+            None,
         )
         return f"<EntityValue entity_id={self.entity_id} value={populated_value}>"

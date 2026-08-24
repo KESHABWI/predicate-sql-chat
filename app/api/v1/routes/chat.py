@@ -4,6 +4,8 @@ import time
 import uuid
 from functools import lru_cache
 
+from collections.abc import AsyncIterator
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,7 +102,7 @@ async def handle_chat_question_stream(
         session_id=session_id,
     )
 
-    async def sse_generator():
+    async def sse_generator() -> AsyncIterator[str]:
         # 1. Yield metadata chunk first — use mode='json' so enums become their string values
         metadata = {
             "type": "metadata",

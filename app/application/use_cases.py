@@ -120,11 +120,10 @@ class ChatUseCase:
             # Save to chat history
             try:
                 session_uuid = uuid.UUID(session_id)
-                await self._chat_history_repo.create_message(
-                    session, session_uuid, "user", question
-                )
-                await self._chat_history_repo.create_message(
-                    session, session_uuid, "assistant", answer
+                await self._chat_history_repo.create_messages(
+                    session,
+                    session_uuid,
+                    [("user", question), ("assistant", answer)],
                 )
             except Exception as exc:
                 logger.warning("failed_to_persist_chat_history", error=str(exc))
@@ -181,15 +180,15 @@ class ChatUseCase:
         # Generate stream
         async def response_stream_generator() -> AsyncIterator[str]:
             """Async generator that streams LLM response tokens and persists the full answer."""
-            full_response = ""
+            response_chunks: list[str] = []
             try:
                 if predicate is None or query_result is None:
                     async for chunk in self._llm_provider.chat_stream(question):
-                        full_response += chunk
+                        response_chunks.append(chunk)
                         yield chunk
                 elif query_result.row_count == 0:
                     chunk = "I could not find any data matching your question."
-                    full_response += chunk
+                    response_chunks.append(chunk)
                     yield chunk
                 else:
                     async for chunk in self._llm_provider.generate_response_stream(
@@ -197,17 +196,17 @@ class ChatUseCase:
                         predicate=predicate,
                         result=query_result,
                     ):
-                        full_response += chunk
+                        response_chunks.append(chunk)
                         yield chunk
 
                 # Save to database upon completion
+                full_response = "".join(response_chunks)
                 try:
                     session_uuid = uuid.UUID(session_id)
-                    await self._chat_history_repo.create_message(
-                        session, session_uuid, "user", question
-                    )
-                    await self._chat_history_repo.create_message(
-                        session, session_uuid, "assistant", full_response
+                    await self._chat_history_repo.create_messages(
+                        session,
+                        session_uuid,
+                        [("user", question), ("assistant", full_response)],
                     )
                 except Exception as exc:
                     logger.warning(

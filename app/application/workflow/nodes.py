@@ -16,6 +16,7 @@ Node responsibilities:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,10 +52,10 @@ def _get_session(config: RunnableConfig) -> AsyncSession:
 
 def make_load_schema_node(
     eav_repo: EAVRepository,
-) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
+) -> Callable[[ChatState, RunnableConfig], Awaitable[dict[str, Any]]]:
     """Returns a node that loads the EAV schema description."""
 
-    async def load_schema_node(state: ChatState, config: RunnableConfig) -> dict:
+    async def load_schema_node(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         session = _get_session(config)
         try:
             schema = await eav_repo.get_schema_description(session)
@@ -68,10 +69,10 @@ def make_load_schema_node(
 
 def make_parse_predicate_node(
     llm_provider: LLMProvider,
-) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
+) -> Callable[[ChatState, RunnableConfig], Awaitable[dict[str, Any]]]:
     """Returns a node that converts a natural language question into a PredicateExpression."""
 
-    async def parse_predicate_node(state: ChatState, config: RunnableConfig) -> dict:
+    async def parse_predicate_node(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         question = state.get("question", "")
         schema = state.get("schema_description", "")
 
@@ -93,14 +94,14 @@ def make_parse_predicate_node(
 
 
 def make_validate_predicate_node() -> Callable[
-    [ChatState, RunnableConfig], Awaitable[dict]
+    [ChatState, RunnableConfig], Awaitable[dict[str, Any]]
 ]:
     """Returns a node that validates the predicate via Specification pattern."""
 
     async def validate_predicate_node(
         state: ChatState,
         config: RunnableConfig,  # noqa: ARG001
-    ) -> dict:
+    ) -> dict[str, Any]:
         predicate = state.get("predicate")
 
         if predicate is None:
@@ -122,10 +123,10 @@ def make_validate_predicate_node() -> Callable[
 
 def make_execute_query_node(
     query_executor: QueryExecutorService,
-) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
+) -> Callable[[ChatState, RunnableConfig], Awaitable[dict[str, Any]]]:
     """Returns a node that executes the validated predicate against the database."""
 
-    async def execute_query_node(state: ChatState, config: RunnableConfig) -> dict:
+    async def execute_query_node(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         predicate = state.get("predicate")
         if predicate is None:
             # No predicate — out-of-scope question, skip DB query
@@ -149,7 +150,7 @@ def make_execute_query_node(
 
 def make_generate_response_node(
     llm_provider: LLMProvider,
-) -> Callable[[ChatState, RunnableConfig], Awaitable[dict]]:
+) -> Callable[[ChatState, RunnableConfig], Awaitable[dict[str, Any]]]:
     """
     Returns a node that generates a natural language answer.
 
@@ -159,7 +160,7 @@ def make_generate_response_node(
       - query_result has rows → call generate_response()
     """
 
-    async def generate_response_node(state: ChatState, config: RunnableConfig) -> dict:
+    async def generate_response_node(state: ChatState, config: RunnableConfig) -> dict[str, Any]:
         # If stream=True config is passed, bypass response generation (handled by Use Case handle_stream)
         configurable = config.get("configurable") or {}
         if configurable.get("stream"):

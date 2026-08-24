@@ -1626,7 +1626,7 @@ if __name__ == "__main__":
     from app.db.models.chat_history import ChatMessage, ChatSession  # noqa: F401
     from app.db.models.eav import Attribute, Entity, EntityValue  # noqa: F401
 
-    async def main():
+    async def main() -> None:
         if "--reset" in sys.argv:
             async with async_engine.begin() as conn:
                 await conn.run_sync(Base.metadata.drop_all)

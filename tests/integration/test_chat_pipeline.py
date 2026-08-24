@@ -1,37 +1,70 @@
+"""Integration tests for the full natural language to SQL/EAV chat pipeline."""
+
+from collections.abc import AsyncGenerator, AsyncIterator
+
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.application.query_executor import QueryExecutorService
+from app.application.use_cases import ChatUseCase
 from app.db.base import Base
 from app.db.seed import seed_database
 from app.domain.predicates import (
-    PredicateExpression,
-    FilterCondition,
     ComparisonOperator,
+    FilterCondition,
+    PredicateExpression,
+    QueryResult,
 )
+from app.infrastructure.llm.base import LLMProvider
 from app.infrastructure.repositories.eav_repository import EAVRepository
-from app.application.query_executor import QueryExecutorService
-from app.application.use_cases import ChatUseCase
 
 
-class MockLLMProvider:
-    def __init__(self):
-        self.predicate_to_return = None
-        self.chat_response_to_return = "Mock conversation response"
-        self.response_to_return = "Mock structured response"
+class MockLLMProvider(LLMProvider):
+    """Mock LLM provider for testing conversational and structured predicate flows."""
 
-    async def generate_predicate(self, question, schema):
+    def __init__(self) -> None:
+        self.predicate_to_return: PredicateExpression | None = None
+        self.chat_response_to_return: str = "Mock conversation response"
+        self.response_to_return: str = "Mock structured response"
+        self.last_result: QueryResult | None = None
+
+    async def generate_predicate(
+        self, question: str, schema: str
+    ) -> PredicateExpression | None:
         return self.predicate_to_return
 
-    async def generate_response(self, question, predicate, result):
+    async def generate_response(
+        self,
+        question: str,
+        predicate: PredicateExpression,
+        result: QueryResult,
+    ) -> str:
         self.last_result = result
         return self.response_to_return
 
-    async def chat(self, question):
+    async def chat(self, question: str) -> str:
         return self.chat_response_to_return
+
+    async def generate_response_stream(
+        self,
+        question: str,
+        predicate: PredicateExpression,
+        result: QueryResult,
+    ) -> AsyncIterator[str]:
+        response = await self.generate_response(question, predicate, result)
+        for word in response.split(" "):
+            yield word + " "
+
+    async def chat_stream(self, question: str) -> AsyncIterator[str]:
+        response = await self.chat(question)
+        for word in response.split(" "):
+            yield word + " "
 
 
 @pytest_asyncio.fixture
-async def test_session():
+async def test_session() -> AsyncGenerator[AsyncSession, None]:
+    """Provide an in-memory SQLite session pre-seeded with EAV schema and data."""
     # Setup in-memory sqlite db
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 
@@ -52,7 +85,8 @@ async def test_session():
 
 
 @pytest.mark.asyncio
-async def test_chat_pipeline_conversational(test_session):
+async def test_chat_pipeline_conversational(test_session: AsyncSession) -> None:
+    """Test out-of-scope conversation routing in chat pipeline."""
     llm_provider = MockLLMProvider()
     eav_repo = EAVRepository()
     query_executor = QueryExecutorService()
@@ -79,7 +113,8 @@ async def test_chat_pipeline_conversational(test_session):
 
 
 @pytest.mark.asyncio
-async def test_chat_pipeline_query_database(test_session):
+async def test_chat_pipeline_query_database(test_session: AsyncSession) -> None:
+    """Test full query database execution flow via predicate expression."""
     llm_provider = MockLLMProvider()
     eav_repo = EAVRepository()
     query_executor = QueryExecutorService()

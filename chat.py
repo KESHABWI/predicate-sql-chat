@@ -35,7 +35,8 @@ async def chat_loop() -> None:
         print("\n✅ Database schema ready\n")
 
         while True:
-            question = input("You: ").strip()
+            raw_input = await asyncio.to_thread(input, "You: ")
+            question = raw_input.strip()
 
             if question.lower() in ["exit", "quit"]:
                 print("\nGoodbye 👋")

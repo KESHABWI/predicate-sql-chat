@@ -1,13 +1,17 @@
-from sqlalchemy import column
+"""Unit tests for SQL and Python comparison operator dispatch handlers."""
+
+from sqlalchemy import Column, String
+
 from app.domain.predicates import ComparisonOperator
 from app.infrastructure.repositories.operator_dispatch import (
-    SQL_OPERATOR_HANDLERS,
     PYTHON_OPERATOR_HANDLERS,
+    SQL_OPERATOR_HANDLERS,
 )
 
 
-def test_sql_operator_handlers():
-    col = column("test_col")
+def test_sql_operator_handlers() -> None:
+    """Test SQL clause construction across comparison operators."""
+    col = Column("test_col", String)
 
     # Test simple EQ
     clause = SQL_OPERATOR_HANDLERS[ComparisonOperator.EQ](col, "val")
@@ -26,7 +30,8 @@ def test_sql_operator_handlers():
     assert str(clause) == "test_col BETWEEN :test_col_1 AND :test_col_2"
 
 
-def test_python_operator_handlers():
+def test_python_operator_handlers() -> None:
+    """Test Python in-memory predicate evaluation across operators."""
     # Test EQ
     assert (
         PYTHON_OPERATOR_HANDLERS[ComparisonOperator.EQ](
