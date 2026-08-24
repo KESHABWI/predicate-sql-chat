@@ -1,6 +1,8 @@
 # chat.py
 """Terminal Chat Application for Predicate SQL Chatbot."""
 
+from __future__ import annotations
+
 import asyncio
 import time
 import uuid

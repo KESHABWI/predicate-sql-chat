@@ -1,5 +1,7 @@
 """Generates natural language answers from query results using the LLM."""
 
+from __future__ import annotations
+
 import json
 
 from langchain_core.messages import HumanMessage, SystemMessage

@@ -1,10 +1,10 @@
-"""FastAPI route for natural language chat questions and streaming responses."""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from functools import lru_cache
 import json
 import time
 import uuid
-from functools import lru_cache
-
-from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse

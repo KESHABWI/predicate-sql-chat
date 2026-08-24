@@ -4,6 +4,8 @@ Data reflects NovBank International's Nepal operations with a mix of
 Nepali, and international customers — all realistic, fictional data.
 """
 
+from __future__ import annotations
+
 import json
 import uuid
 from datetime import datetime

@@ -77,21 +77,25 @@ class BaseEAVRepository(ABC):
         session: AsyncSession,
         entities: list[Entity],
     ) -> list[dict[str, Any]]:
-        """Reconstruct flat rows for multiple entities in a single batch query."""
+        """Reconstruct flat rows for multiple entities in batched, chunked queries."""
         if not entities:
             return []
 
+        chunk_size = 500
         entity_ids = [e.entity_id for e in entities]
-        result = await session.execute(
-            select(EntityValue, Attribute)
-            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
-            .where(EntityValue.entity_id.in_(entity_ids))
-        )
-        rows = result.all()
-
         entity_attrs: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in entities}
-        for entity_value, attribute in rows:
-            entity_attrs[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
+
+        for i in range(0, len(entity_ids), chunk_size):
+            chunk_ids = entity_ids[i : i + chunk_size]
+            result = await session.execute(
+                select(EntityValue, Attribute)
+                .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+                .where(EntityValue.entity_id.in_(chunk_ids))
+            )
+            for entity_value, attribute in result.all():
+                entity_attrs[entity_value.entity_id][attribute.attribute_name] = (
+                    self._extract_value(entity_value)
+                )
 
         reconstructed: list[dict[str, Any]] = []
         for entity in entities:

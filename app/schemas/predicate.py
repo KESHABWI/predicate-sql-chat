@@ -5,6 +5,8 @@ Import from this module instead of directly from ``app.domain.predicates`` to ke
 consumer code decoupled from internal module locations.
 """
 
+from __future__ import annotations
+
 from app.domain.predicates import (
     ComparisonOperator,
     FilterCondition,

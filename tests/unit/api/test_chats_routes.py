@@ -1,5 +1,7 @@
 """Unit tests for chat sessions and history CRUD API routes."""
 
+from __future__ import annotations
+
 import uuid
 from collections.abc import AsyncGenerator
 

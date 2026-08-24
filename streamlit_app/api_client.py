@@ -1,5 +1,7 @@
 """FastAPI backend API client for the Streamlit UI application."""
 
+from __future__ import annotations
+
 import json
 import os
 from collections.abc import Generator
@@ -39,10 +41,10 @@ class APIClient:
         """Close the underlying HTTP client session."""
         self._client.close()
 
-    def __enter__(self) -> "APIClient":
+    def __enter__(self) -> APIClient:
         return self
 
-    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any) -> None:
         self.close()
 
     def check_health(self) -> bool:

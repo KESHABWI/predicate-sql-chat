@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.query_executor import QueryExecutorService
 from app.application.workflow.graph import build_chat_graph
+from app.core.exceptions import RepositoryError
 from app.core.logging import bind_request_context, clear_request_context, get_logger
 from app.domain.predicates import PredicateExpression, QueryResult
 from app.infrastructure.llm.base import LLMProvider
@@ -125,7 +126,7 @@ class ChatUseCase:
                     session_uuid,
                     [("user", question), ("assistant", answer)],
                 )
-            except Exception as exc:
+            except (RepositoryError, ValueError, Exception) as exc:
                 logger.warning("failed_to_persist_chat_history", error=str(exc))
 
             logger.info(
@@ -208,7 +209,7 @@ class ChatUseCase:
                         session_uuid,
                         [("user", question), ("assistant", full_response)],
                     )
-                except Exception as exc:
+                except (RepositoryError, ValueError, Exception) as exc:
                     logger.warning(
                         "failed_to_persist_chat_history_stream", error=str(exc)
                     )

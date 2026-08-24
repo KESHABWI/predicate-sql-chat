@@ -1,5 +1,7 @@
 """API endpoint for database schema introspection and logical entity row counts."""
 
+from __future__ import annotations
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select

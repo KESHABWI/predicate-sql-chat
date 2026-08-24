@@ -1,5 +1,7 @@
 """Integration tests for the full natural language to SQL/EAV chat pipeline."""
 
+from __future__ import annotations
+
 from collections.abc import AsyncGenerator, AsyncIterator
 
 import pytest

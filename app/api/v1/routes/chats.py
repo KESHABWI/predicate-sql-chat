@@ -1,5 +1,7 @@
 """API endpoints for managing chat sessions and messages history."""
 
+from __future__ import annotations
+
 import uuid
 from datetime import datetime
 

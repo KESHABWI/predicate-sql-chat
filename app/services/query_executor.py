@@ -68,7 +68,7 @@ class QueryExecutor:
         self,
         predicate: PredicateExpression,
         session: AsyncSession,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         """
         Query the entities table and enrich each row with
         its attribute values from entity_values.
@@ -103,12 +103,12 @@ class QueryExecutor:
         if not entities:
             return []
 
-        # Batch enrich all entities with their EAV attribute values in a single query
+        # Batch enrich all entities with their EAV attribute values in chunked queries
         entity_attrs = await self._get_entities_attributes_batch(session, entities)
 
-        enriched_rows = []
+        enriched_rows: list[dict[str, Any]] = []
         for entity in entities:
-            row = {
+            row: dict[str, Any] = {
                 "entity_name": entity.entity_name,
                 "entity_type": entity.entity_type,
             }
@@ -126,7 +126,7 @@ class QueryExecutor:
         self,
         predicate: PredicateExpression,
         session: AsyncSession,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         """
         Query logical tables (customers, accounts, loans)
         by reading EAV entities and reconstructing rows in batched queries.
@@ -151,9 +151,9 @@ class QueryExecutor:
         # Batch fetch attributes for all entities
         entity_attrs = await self._get_entities_attributes_batch(session, entities)
 
-        all_rows: list[dict] = []
+        all_rows: list[dict[str, Any]] = []
         for entity in entities:
-            row = {
+            row: dict[str, Any] = {
                 "entity_name": entity.entity_name,
                 "entity_type": entity.entity_type,
                 **entity_attrs.get(entity.entity_id, {}),
@@ -174,7 +174,8 @@ class QueryExecutor:
 
         # Apply order_by
         if predicate.order_by:
-            filtered_rows.sort(key=lambda row: row.get(predicate.order_by) or "")
+            order_field = predicate.order_by
+            filtered_rows.sort(key=lambda row: str(row.get(order_field) or ""))
 
         limit = predicate.limit or 20
         return filtered_rows[:limit]
@@ -184,30 +185,32 @@ class QueryExecutor:
         session: AsyncSession,
         entities: list[Entity],
     ) -> dict[Any, dict[str, Any]]:
-        """Fetch all EAV attribute values for multiple entities in a single batched query."""
+        """Fetch all EAV attribute values for multiple entities in chunked queries."""
         if not entities:
             return {}
 
+        chunk_size = 500
         entity_ids = [e.entity_id for e in entities]
-        value_result = await session.execute(
-            select(EntityValue, Attribute)
-            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
-            .where(EntityValue.entity_id.in_(entity_ids))
-        )
-        rows = value_result.all()
-
         entity_attrs: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in entities}
-        for entity_value, attribute in rows:
-            entity_attrs[entity_value.entity_id][attribute.attribute_name] = (
-                self._extract_value(entity_value)
+
+        for i in range(0, len(entity_ids), chunk_size):
+            chunk_ids = entity_ids[i : i + chunk_size]
+            value_result = await session.execute(
+                select(EntityValue, Attribute)
+                .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+                .where(EntityValue.entity_id.in_(chunk_ids))
             )
+            for entity_value, attribute in value_result.all():
+                entity_attrs[entity_value.entity_id][attribute.attribute_name] = (
+                    self._extract_value(entity_value)
+                )
         return entity_attrs
 
     async def _get_entity_attributes(
         self,
         session: AsyncSession,
         entity: Entity,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Fetch all EAV attribute values for an entity as a flat dict."""
         attrs = await self._get_entities_attributes_batch(session, [entity])
         return attrs.get(entity.entity_id, {})
@@ -216,7 +219,7 @@ class QueryExecutor:
         self,
         session: AsyncSession,
         entity: Entity,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Build a flat dict from an entity and all its EAV values."""
         attr_values = await self._get_entity_attributes(session, entity)
         return {
@@ -227,15 +230,15 @@ class QueryExecutor:
 
     def _apply_conditions(
         self,
-        rows: list[dict],
+        rows: list[dict[str, Any]],
         conditions: list[FilterCondition],
         logical_operator: LogicalOperator,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         """Filter rows in Python based on predicate conditions."""
         if not conditions:
             return rows
 
-        def row_matches(row: dict) -> bool:
+        def row_matches(row: dict[str, Any]) -> bool:
             results = [self._check_condition(row, cond) for cond in conditions]
             if logical_operator == LogicalOperator.AND:
                 return all(results)
@@ -245,7 +248,7 @@ class QueryExecutor:
 
     def _check_condition(
         self,
-        row: dict,
+        row: dict[str, Any],
         condition: FilterCondition,
     ) -> bool:
         """Check if a single row satisfies a single condition."""
@@ -275,12 +278,12 @@ class QueryExecutor:
             elif op == ComparisonOperator.IN:
                 values_lower = [str(v).lower() for v in condition_value]
                 return str(row_value).lower() in values_lower
-        except ValueError, TypeError:
+        except (ValueError, TypeError):
             return False
 
         return False
 
-    def _build_clause(self, column, condition: FilterCondition):
+    def _build_clause(self, column: Any, condition: FilterCondition) -> Any:
         """Build a SQLAlchemy WHERE clause for direct column queries."""
         op = condition.operator
         val = condition.value

@@ -1,5 +1,7 @@
 """SQLAlchemy models for chat history persistence."""
 
+from __future__ import annotations
+
 import uuid
 from datetime import datetime, timezone
 

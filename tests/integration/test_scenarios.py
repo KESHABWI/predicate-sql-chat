@@ -121,40 +121,55 @@ class ScenarioLLMProvider(LLMProvider):
                 return await self.real_provider.generate_response(
                     question, predicate, result
                 )
-            except Exception:
+            except (RuntimeError, ValueError):
                 pass
 
         q = question.lower()
         if predicate.table == "customers":
-            if "nepal" in q:
-                names = [row.get("full_name") for row in result.rows]
-                return f"We have {result.row_count} customers from Nepal: " + ", ".join(
-                    filter(None, names)
-                )
-            if "aarav" in q:
-                if result.rows:
-                    row = result.rows[0]
-                    return f"Aarav Sharma is a {row.get('occupation')}. Email: {row.get('email')}."
-                return "Customer not found."
+            return self._format_customer_response(q, result)
         if predicate.table == "loans":
-            if "overdue" in q:
-                return "The customer with an overdue loan is Kamala Tamang."
+            return self._format_loan_response(q)
         if predicate.table == "accounts":
-            if "checking" in q:
-                accs = [row.get("entity_name") for row in result.rows]
-                return (
-                    "Checking accounts with balance greater than 10000: "
-                    + ", ".join(filter(None, accs))
-                )
-            if "bachat" in q or "savings" in q:
-                return f"We found {result.row_count} savings accounts."
+            return self._format_account_response(q, result)
         return "Here is the requested information."
+
+    def _format_customer_response(self, q: str, result: QueryResult) -> str:
+        """Format response for customer table results."""
+        if "nepal" in q:
+            names = [row.get("full_name") for row in result.rows]
+            return f"We have {result.row_count} customers from Nepal: " + ", ".join(
+                filter(None, names)
+            )
+        if "aarav" in q:
+            if result.rows:
+                row = result.rows[0]
+                return f"Aarav Sharma is a {row.get('occupation')}. Email: {row.get('email')}."
+            return "Customer not found."
+        return "Customer details retrieved."
+
+    def _format_loan_response(self, q: str) -> str:
+        """Format response for loan table results."""
+        if "overdue" in q:
+            return "The customer with an overdue loan is Kamala Tamang."
+        return "Loan details retrieved."
+
+    def _format_account_response(self, q: str, result: QueryResult) -> str:
+        """Format response for account table results."""
+        if "checking" in q:
+            accs = [row.get("entity_name") for row in result.rows]
+            return (
+                "Checking accounts with balance greater than 10000: "
+                + ", ".join(filter(None, accs))
+            )
+        if "bachat" in q or "savings" in q:
+            return f"We found {result.row_count} savings accounts."
+        return "Account details retrieved."
 
     async def chat(self, question: str) -> str:
         if os.environ.get("RUN_REAL_LLM_TESTS") == "true" and self.real_provider:
             try:
                 return await self.real_provider.chat(question)
-            except Exception:
+            except (RuntimeError, ValueError):
                 pass
         return "Hello! I am NovBank's logic assistant. I can query accounts, customers, and loans."
 

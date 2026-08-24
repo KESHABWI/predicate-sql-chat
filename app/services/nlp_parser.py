@@ -1,5 +1,7 @@
 """NLP Parser: converts natural language questions into PredicateExpression objects."""
 
+from __future__ import annotations
+
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
