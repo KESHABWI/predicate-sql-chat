@@ -151,12 +151,11 @@ class ChatHistoryRepository:
                 )
                 await self.create_session(session, session_id, title)
 
-            created_msgs: list[ChatMessage] = []
-            for role, content in messages:
-                msg = ChatMessage(session_id=session_id, role=role, content=content)
-                session.add(msg)
-                created_msgs.append(msg)
-
+            created_msgs = [
+                ChatMessage(session_id=session_id, role=role, content=content)
+                for role, content in messages
+            ]
+            session.add_all(created_msgs)
             await session.commit()
             logger.debug(
                 "chat_messages_batch_created",

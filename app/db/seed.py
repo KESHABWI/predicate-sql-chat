@@ -174,7 +174,7 @@ async def seed_database(session: AsyncSession) -> None:
             description=desc,
         )
         attr_objects[attr_name] = attr
-        session.add(attr)
+    session.add_all(list(attr_objects.values()))
     await session.flush()
     logger.info("attributes_created", count=len(attr_objects))
 

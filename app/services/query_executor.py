@@ -1,4 +1,5 @@
 """Executes PredicateExpression objects against the EAV database."""
+from typing import Any
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,18 +98,21 @@ class QueryExecutor:
         query = query.limit(limit)
 
         result = await session.execute(query)
-        entities = result.scalars().all()
+        entities = list(result.scalars().all())
 
-        # Enrich each entity with its EAV attribute values
+        if not entities:
+            return []
+
+        # Batch enrich all entities with their EAV attribute values in a single query
+        entity_attrs = await self._get_entities_attributes_batch(session, entities)
+
         enriched_rows = []
         for entity in entities:
             row = {
                 "entity_name": entity.entity_name,
                 "entity_type": entity.entity_type,
             }
-            # Fetch all attribute values for this entity
-            attr_values = await self._get_entity_attributes(session, entity)
-            row.update(attr_values)
+            row.update(entity_attrs.get(entity.entity_id, {}))
 
             # Apply select_fields filter
             if predicate.select_fields:
@@ -125,7 +129,7 @@ class QueryExecutor:
     ) -> list[dict]:
         """
         Query logical tables (customers, accounts, loans)
-        by reading EAV entities and reconstructing rows.
+        by reading EAV entities and reconstructing rows in batched queries.
         """
         table_to_entity_type = {
             "customers": "customer",
@@ -140,11 +144,20 @@ class QueryExecutor:
         entity_result = await session.execute(
             select(Entity).where(Entity.entity_type == entity_type)
         )
-        entities = entity_result.scalars().all()
+        entities = list(entity_result.scalars().all())
+        if not entities:
+            return []
+
+        # Batch fetch attributes for all entities
+        entity_attrs = await self._get_entities_attributes_batch(session, entities)
 
         all_rows: list[dict] = []
         for entity in entities:
-            row = await self._reconstruct_row(session, entity)
+            row = {
+                "entity_name": entity.entity_name,
+                "entity_type": entity.entity_type,
+                **entity_attrs.get(entity.entity_id, {}),
+            }
             all_rows.append(row)
 
         # Apply conditions in Python
@@ -166,23 +179,38 @@ class QueryExecutor:
         limit = predicate.limit or 20
         return filtered_rows[:limit]
 
+    async def _get_entities_attributes_batch(
+        self,
+        session: AsyncSession,
+        entities: list[Entity],
+    ) -> dict[Any, dict[str, Any]]:
+        """Fetch all EAV attribute values for multiple entities in a single batched query."""
+        if not entities:
+            return {}
+
+        entity_ids = [e.entity_id for e in entities]
+        value_result = await session.execute(
+            select(EntityValue, Attribute)
+            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
+            .where(EntityValue.entity_id.in_(entity_ids))
+        )
+        rows = value_result.all()
+
+        entity_attrs: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in entities}
+        for entity_value, attribute in rows:
+            entity_attrs[entity_value.entity_id][attribute.attribute_name] = (
+                self._extract_value(entity_value)
+            )
+        return entity_attrs
+
     async def _get_entity_attributes(
         self,
         session: AsyncSession,
         entity: Entity,
     ) -> dict:
         """Fetch all EAV attribute values for an entity as a flat dict."""
-        value_result = await session.execute(
-            select(EntityValue, Attribute)
-            .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
-            .where(EntityValue.entity_id == entity.entity_id)
-        )
-        rows = value_result.all()
-
-        attributes: dict = {}
-        for entity_value, attribute in rows:
-            attributes[attribute.attribute_name] = self._extract_value(entity_value)
-        return attributes
+        attrs = await self._get_entities_attributes_batch(session, [entity])
+        return attrs.get(entity.entity_id, {})
 
     async def _reconstruct_row(
         self,
