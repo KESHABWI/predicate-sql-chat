@@ -177,35 +177,50 @@ class FallbackChain:
         raise NoValidProviderError()
 
 
+def _init_provider(name: str) -> LLMProvider | None:
+    """Instantiate a provider by name from the registry, returning None on failure."""
+    cls = _PROVIDER_REGISTRY.get(name.lower().strip())
+    if cls is None:
+        logger.warning("unknown_provider_in_fallback_order", name=name)
+        return None
+    try:
+        provider = cls()
+        logger.info("provider_registered", name=name)
+        return provider
+    except (RuntimeError, ValueError, TypeError, KeyError, OSError) as exc:
+        logger.warning(
+            "provider_init_failed_skipping",
+            name=name,
+            reason=str(exc),
+        )
+        return None
+
+
+def _append_simulated_fallback(
+    providers: list[LLMProvider],
+    app_env: str,
+) -> None:
+    """Ensure SimulatedProvider is present in dev mode or as a last-resort fallback."""
+    has_simulated = any(isinstance(p, SimulatedProvider) for p in providers)
+    if not has_simulated and (app_env == "development" or not providers):
+        providers.append(SimulatedProvider())
+        logger.info("provider_registered_fallback", name="simulated")
+
+
 def build_fallback_chain() -> FallbackChain:
     """
     Factory that reads Settings.llm_fallback_order and instantiates providers
-    in that order.  Unknown names are skipped with a warning.
+    in that order. Unknown names are skipped with a warning.
     """
     settings = get_settings()
     providers: list[LLMProvider] = []
 
     for name in settings.llm_fallback_order:
-        cls = _PROVIDER_REGISTRY.get(name.lower().strip())
-        if cls is None:
-            logger.warning("unknown_provider_in_fallback_order", name=name)
-            continue
-        try:
-            providers.append(cls())
-            logger.info("provider_registered", name=name)
-        except Exception as exc:
-            logger.warning(
-                "provider_init_failed_skipping",
-                name=name,
-                reason=str(exc),
-            )
+        provider = _init_provider(name)
+        if provider is not None:
+            providers.append(provider)
 
-    # If in development mode or if all other providers failed to initialize,
-    # append SimulatedProvider to ensure the system remains operational for standard queries.
-    has_simulated = any(isinstance(p, SimulatedProvider) for p in providers)
-    if not has_simulated and (settings.app_env == "development" or not providers):
-        providers.append(SimulatedProvider())
-        logger.info("provider_registered_fallback", name="simulated")
+    _append_simulated_fallback(providers, settings.app_env)
 
     if not providers:
         raise RuntimeError(

@@ -135,6 +135,19 @@ class APIClient:
         except httpx.RequestError as exc:
             raise APIConnectionError("Unable to reach the server.") from exc
 
+    @staticmethod
+    def _parse_sse_line(line: str) -> dict[str, Any] | None:
+        """Parse a single Server-Sent Events line into a JSON chunk."""
+        if not line or not line.startswith("data: "):
+            return None
+        try:
+            return json.loads(line[6:])
+        except (json.JSONDecodeError, ValueError) as exc:
+            return {
+                "type": "error",
+                "error": f"JSON decoding failed: {exc}",
+            }
+
     def stream_chat(
         self,
         session_id: str,
@@ -150,29 +163,17 @@ class APIClient:
         payload = {"question": question, "session_id": session_id}
 
         try:
-            # We use stream with a timeout of None to support long streaming sessions
             with self._client.stream(
                 "POST", f"{self.base_url}/chat/stream", json=payload, timeout=None
             ) as response:
                 if response.status_code != 200:
-                    # Read error response body
                     response.read()
                     raise APIResponseError(response.status_code, response.text)
 
                 for line in response.iter_lines():
-                    if not line:
-                        continue
-
-                    # SSE lines start with "data: "
-                    if line.startswith("data: "):
-                        try:
-                            data = json.loads(line[6:])
-                            yield data
-                        except (json.JSONDecodeError, ValueError) as exc:
-                            yield {
-                                "type": "error",
-                                "error": f"JSON decoding failed: {exc}",
-                            }
+                    parsed = self._parse_sse_line(line)
+                    if parsed is not None:
+                        yield parsed
 
         except httpx.RequestError as exc:
             raise APIConnectionError("Unable to stream response from server.") from exc

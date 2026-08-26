@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated
 import uuid
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import RepositoryError
+from app.core.security import verify_api_key
 from app.db.base import get_async_session
 from app.infrastructure.repositories.chat_history_repository import (
     ChatHistoryRepository,
 )
 
-router = APIRouter(prefix="/chats", tags=["Chat History"])
+router = APIRouter(
+    prefix="/chats",
+    tags=["Chat History"],
+    dependencies=[Depends(verify_api_key)],
+)
 repo = ChatHistoryRepository()
 
 

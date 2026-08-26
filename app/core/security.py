@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Security, status
@@ -13,24 +14,42 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 http_bearer = HTTPBearer(auto_error=False)
 
 
+def _extract_provided_token(
+    header_key: str | None,
+    bearer_creds: HTTPAuthorizationCredentials | None,
+) -> str | None:
+    """Extract and trim API key token from headers or bearer credentials."""
+    if header_key:
+        return header_key.strip()
+    if bearer_creds and bearer_creds.credentials:
+        return bearer_creds.credentials.strip()
+    return None
+
+
 async def verify_api_key(
     settings: Annotated[Settings, Depends(get_settings)],
-    header_key: str | None = Security(api_key_header),
-    bearer_creds: HTTPAuthorizationCredentials | None = Security(http_bearer),
+    header_key: Annotated[str | None, Security(api_key_header)] = None,
+    bearer_creds: Annotated[HTTPAuthorizationCredentials | None, Security(http_bearer)] = None,
 ) -> str | None:
     """
-    Verify API Key if configured in Settings.
+    Verify API Key against application settings.
 
-    If `settings.api_key` is not configured (empty), allows access (development mode).
-    If `settings.api_key` is set, verifies that either X-API-Key header or Bearer token matches.
+    In development mode, unconfigured API keys permit local development.
+    In staging/production environments, a configured key is required.
+    Token matches are compared using constant-time comparison to prevent timing attacks.
     """
     configured_key = settings.api_key.strip()
     if not configured_key:
-        # Authentication is optional when no API key is configured in the environment
-        return None
+        if settings.app_env == "development":
+            return None
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="API authentication required in non-development environment.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    provided_token = header_key or (bearer_creds.credentials if bearer_creds else None)
-    if not provided_token or provided_token != configured_key:
+    provided_token = _extract_provided_token(header_key, bearer_creds)
+    if not provided_token or not secrets.compare_digest(provided_token, configured_key):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing API credentials.",
@@ -38,3 +57,4 @@ async def verify_api_key(
         )
 
     return provided_token
+

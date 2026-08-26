@@ -89,7 +89,7 @@ class ResponseGenerator:
             logger.info("response_generation_succeeded")
             return answer
 
-        except Exception as error:
+        except (RuntimeError, ValueError, TypeError, KeyError, TimeoutError, OSError) as error:
             logger.error(
                 "response_generation_failed",
                 error=str(error),

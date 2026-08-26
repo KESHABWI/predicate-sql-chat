@@ -12,6 +12,41 @@ from app.domain.predicates import (
 from app.infrastructure.llm.base import LLMProvider
 
 
+CUSTOMER_NAMES_MAP: dict[str, str] = {
+    "aarav": "Aarav Sharma",
+    "sharma": "Aarav Sharma",
+    "priya": "Priya Sharma",
+    "rohan": "Rohan Adhikari",
+    "sita": "Sita Thapa",
+    "niranjan": "Niranjan Shrestha",
+    "sunita": "Sunita Rai",
+    "dipak": "Dipak Gurung",
+    "kamala": "Kamala Tamang",
+    "james": "James Okonkwo",
+    "emily": "Emily Chen",
+}
+
+LOAN_STATUS_MAP: dict[str, str] = {
+    "overdue": "overdue",
+    "defaulted": "defaulted",
+    "active": "active",
+}
+
+ACCOUNT_TYPE_MAP: dict[str, str] = {
+    "checking": "checking",
+    "savings": "savings",
+    "bachat": "savings",
+    "fixed deposit": "fixed_deposit",
+}
+
+COUNTRY_MAP: dict[str, str] = {
+    "nepal": "Nepal",
+    "nigeria": "Nigeria",
+    "usa": "USA",
+    "america": "USA",
+}
+
+
 class SimulatedProvider(LLMProvider):
     """
     A simulated, rule-based LLM provider for development/offline fallback.
@@ -24,36 +59,24 @@ class SimulatedProvider(LLMProvider):
     ) -> PredicateExpression | None:
         """Parse natural language banking questions into PredicateExpression objects."""
         q = question.lower().strip()
-
         if self._is_out_of_scope(q):
             return None
 
-        # 1. Loans Table Queries
-        loan_pred = self._parse_loans(q)
-        if loan_pred is not None:
-            return loan_pred
+        for parser in (
+            self._parse_loans,
+            self._parse_customers,
+            self._parse_accounts,
+            self._parse_interest_rates,
+        ):
+            pred = parser(q)
+            if pred is not None:
+                return pred
 
-        # 2. Customers Table Queries
-        customer_pred = self._parse_customers(q)
-        if customer_pred is not None:
-            return customer_pred
-
-        # 3. Accounts Table Queries
-        account_pred = self._parse_accounts(q)
-        if account_pred is not None:
-            return account_pred
-
-        # 4. Interest Rates / General Rules
-        rate_pred = self._parse_interest_rates(q)
-        if rate_pred is not None:
-            return rate_pred
-
-        # General fallback to conversational chat if not matching typical DB tables
         return None
 
     def _is_out_of_scope(self, q: str) -> bool:
         """Check if the user input is greeting or out-of-scope non-banking question."""
-        greetings = [
+        greetings = (
             "hello",
             "hi ",
             "hey",
@@ -61,10 +84,10 @@ class SimulatedProvider(LLMProvider):
             "help",
             "good morning",
             "good afternoon",
-        ]
+        )
         if any(greet in q for greet in greetings):
             return True
-        oos_patterns = ["capital of", "weather", "translate", "convert temp"]
+        oos_patterns = ("capital of", "weather", "translate", "convert temp")
         return any(oos in q for oos in oos_patterns)
 
     def _parse_loans(self, q: str) -> PredicateExpression | None:
@@ -72,36 +95,19 @@ class SimulatedProvider(LLMProvider):
         if not ("loan" in q or "rinn" in q):
             return None
 
-        conditions = []
-        if "overdue" in q:
-            conditions.append(
-                FilterCondition(
-                    field="loan_status",
-                    operator=ComparisonOperator.EQ,
-                    value="overdue",
+        conditions: list[FilterCondition] = []
+        for keyword, status in LOAN_STATUS_MAP.items():
+            if keyword in q:
+                conditions.append(
+                    FilterCondition(
+                        field="loan_status",
+                        operator=ComparisonOperator.EQ,
+                        value=status,
+                    )
                 )
-            )
-        elif "defaulted" in q:
-            conditions.append(
-                FilterCondition(
-                    field="loan_status",
-                    operator=ComparisonOperator.EQ,
-                    value="defaulted",
-                )
-            )
-        elif "active" in q:
-            conditions.append(
-                FilterCondition(
-                    field="loan_status",
-                    operator=ComparisonOperator.EQ,
-                    value="active",
-                )
-            )
+                break
 
-        # Repayment / installment filters
-        match_inst = re.search(
-            r"(?:installment|payment)\s*(?:greater than|>|above)\s*(\d+)", q
-        )
+        match_inst = re.search(r"(?:installment|payment)\s*(?:greater than|>|above)\s*(\d+)", q)
         if match_inst:
             conditions.append(
                 FilterCondition(
@@ -115,58 +121,23 @@ class SimulatedProvider(LLMProvider):
 
     def _parse_customers(self, q: str) -> PredicateExpression | None:
         """Extract customer filter predicates."""
-        triggers = [
-            "customer",
-            "client",
-            "people",
-            "who is",
-            "tell me about",
-            "information",
-        ]
+        triggers = ("customer", "client", "people", "who is", "tell me about", "information")
         if not any(t in q for t in triggers):
             return None
 
-        conditions = []
-        if "nepal" in q:
-            conditions.append(
-                FilterCondition(
-                    field="address_country",
-                    operator=ComparisonOperator.EQ,
-                    value="Nepal",
+        conditions: list[FilterCondition] = []
+        for keyword, country in COUNTRY_MAP.items():
+            if keyword in q:
+                conditions.append(
+                    FilterCondition(
+                        field="address_country",
+                        operator=ComparisonOperator.EQ,
+                        value=country,
+                    )
                 )
-            )
-        elif "nigeria" in q or "james" in q:
-            conditions.append(
-                FilterCondition(
-                    field="address_country",
-                    operator=ComparisonOperator.EQ,
-                    value="Nigeria",
-                )
-            )
-        elif "usa" in q or "america" in q or "emily" in q:
-            conditions.append(
-                FilterCondition(
-                    field="address_country",
-                    operator=ComparisonOperator.EQ,
-                    value="USA",
-                )
-            )
+                break
 
-        # Specific names
-        names_map = {
-            "aarav": "Aarav Sharma",
-            "sharma": "Aarav Sharma",
-            "priya": "Priya Sharma",
-            "rohan": "Rohan Adhikari",
-            "sita": "Sita Thapa",
-            "niranjan": "Niranjan Shrestha",
-            "sunita": "Sunita Rai",
-            "dipak": "Dipak Gurung",
-            "kamala": "Kamala Tamang",
-            "james": "James Okonkwo",
-            "emily": "Emily Chen",
-        }
-        for name, full_name in names_map.items():
+        for name, full_name in CUSTOMER_NAMES_MAP.items():
             if name in q:
                 conditions.append(
                     FilterCondition(
@@ -181,41 +152,23 @@ class SimulatedProvider(LLMProvider):
 
     def _parse_accounts(self, q: str) -> PredicateExpression | None:
         """Extract account filter predicates."""
-        triggers = ["account", "balance", "khata", "dhan"]
+        triggers = ("account", "balance", "khata", "dhan")
         if not any(t in q for t in triggers):
             return None
 
-        conditions = []
-        # Account type
-        if "checking" in q:
-            conditions.append(
-                FilterCondition(
-                    field="account_type",
-                    operator=ComparisonOperator.EQ,
-                    value="checking",
+        conditions: list[FilterCondition] = []
+        for keyword, acc_type in ACCOUNT_TYPE_MAP.items():
+            if keyword in q:
+                conditions.append(
+                    FilterCondition(
+                        field="account_type",
+                        operator=ComparisonOperator.EQ,
+                        value=acc_type,
+                    )
                 )
-            )
-        elif "savings" in q or "bachat" in q:
-            conditions.append(
-                FilterCondition(
-                    field="account_type",
-                    operator=ComparisonOperator.EQ,
-                    value="savings",
-                )
-            )
-        elif "fixed deposit" in q:
-            conditions.append(
-                FilterCondition(
-                    field="account_type",
-                    operator=ComparisonOperator.EQ,
-                    value="fixed_deposit",
-                )
-            )
+                break
 
-        # Balance amount filters
-        match_bal_gt = re.search(
-            r"(?:balance|dhan)\s*(?:greater than|more than|>|above)\s*(\d+)", q
-        )
+        match_bal_gt = re.search(r"(?:balance|dhan)\s*(?:greater than|more than|>|above)\s*(\d+)", q)
         if match_bal_gt:
             conditions.append(
                 FilterCondition(
@@ -224,9 +177,8 @@ class SimulatedProvider(LLMProvider):
                     value=float(match_bal_gt.group(1)),
                 )
             )
-        match_bal_lt = re.search(
-            r"(?:balance|dhan)\s*(?:less than|below|<)\s*(\d+)", q
-        )
+
+        match_bal_lt = re.search(r"(?:balance|dhan)\s*(?:less than|below|<)\s*(\d+)", q)
         if match_bal_lt:
             conditions.append(
                 FilterCondition(
@@ -236,20 +188,7 @@ class SimulatedProvider(LLMProvider):
                 )
             )
 
-        # Customer name in account query (belongs_to_customer)
-        names_map = {
-            "aarav": "Aarav Sharma",
-            "priya": "Priya Sharma",
-            "rohan": "Rohan Adhikari",
-            "sita": "Sita Thapa",
-            "niranjan": "Niranjan Shrestha",
-            "sunita": "Sunita Rai",
-            "dipak": "Dipak Gurung",
-            "kamala": "Kamala Tamang",
-            "james": "James Okonkwo",
-            "emily": "Emily Chen",
-        }
-        for name, full_name in names_map.items():
+        for name, full_name in CUSTOMER_NAMES_MAP.items():
             if name in q:
                 conditions.append(
                     FilterCondition(
@@ -277,6 +216,53 @@ class SimulatedProvider(LLMProvider):
             )
         return None
 
+    def _format_customer_response(self, q: str, result: QueryResult) -> str:
+        """Format customer query results."""
+        if "nepal" in q:
+            names = [row.get("full_name") for row in result.rows]
+            return f"We have {result.row_count} customers from Nepal: {', '.join(filter(None, names))}."
+
+        row = result.rows[0]
+        details = [
+            f"Name: {row.get('full_name')}",
+            f"Occupation: {row.get('occupation')}",
+            f"Email: {row.get('email')}",
+            f"Country: {row.get('address_country')}",
+            f"City: {row.get('address_city')}",
+            f"Branch: {row.get('belongs_to_branch')}",
+            f"KYC Status: {row.get('kyc_status')}",
+        ]
+        return f"Customer Profile for {row.get('full_name')}:\n" + "\n".join(details)
+
+    def _format_loan_response(self, q: str, result: QueryResult) -> str:
+        """Format loan query results."""
+        lines = [
+            f"Loan {r.get('loan_reference')} ({r.get('loan_type')}): "
+            f"Outstanding Balance: {r.get('currency', 'NPR')} {r.get('outstanding_balance')}, "
+            f"Status: {r.get('loan_status')}."
+            for r in result.rows
+        ]
+        header = "The following customers have overdue loans:\n" if "overdue" in q else "Loan Details:\n"
+        return header + "\n".join(lines)
+
+    def _format_account_response(self, result: QueryResult) -> str:
+        """Format account query results."""
+        lines = [
+            f"Account {r.get('account_number')} ({r.get('account_type')}): "
+            f"Balance: {r.get('currency', 'NPR')} {r.get('current_balance')} "
+            f"(Owner: {r.get('belongs_to_customer')})."
+            for r in result.rows
+        ]
+        return "Account Details:\n" + "\n".join(lines)
+
+    def _format_entity_response(self, result: QueryResult) -> str:
+        """Format entity (interest rate) query results."""
+        lines = [
+            f"Product: {r.get('applies_to')}, Rate: {r.get('rate_value')}% ({r.get('rate_type')})."
+            for r in result.rows
+        ]
+        return "NovBank Interest Rates:\n" + "\n".join(lines)
+
     async def generate_response(
         self,
         question: str,
@@ -288,57 +274,13 @@ class SimulatedProvider(LLMProvider):
             return "I could not find any matching banking data in the database."
 
         if predicate.table == "customers":
-            if "nepal" in q:
-                names = [row.get("full_name") for row in result.rows]
-                return (
-                    f"We have {result.row_count} customers from Nepal: "
-                    + ", ".join(filter(None, names))
-                    + "."
-                )
-
-            # Single customer details
-            row = result.rows[0]
-            details = [
-                f"Name: {row.get('full_name')}",
-                f"Occupation: {row.get('occupation')}",
-                f"Email: {row.get('email')}",
-                f"Country: {row.get('address_country')}",
-                f"City: {row.get('address_city')}",
-                f"Branch: {row.get('belongs_to_branch')}",
-                f"KYC Status: {row.get('kyc_status')}",
-            ]
-            return f"Customer Profile for {row.get('full_name')}:\n" + "\n".join(
-                details
-            )
-
-        elif predicate.table == "loans":
-            lines = []
-            for r in result.rows:
-                lines.append(
-                    f"Loan {r.get('loan_reference')} ({r.get('loan_type')}): Outstanding Balance: {r.get('currency', 'NPR')} {r.get('outstanding_balance')}, Status: {r.get('loan_status')}."
-                )
-            if "overdue" in q:
-                return "The following customers have overdue loans:\n" + "\n".join(
-                    lines
-                )
-            return "Loan Details:\n" + "\n".join(lines)
-
-        elif predicate.table == "accounts":
-            lines = []
-            for r in result.rows:
-                lines.append(
-                    f"Account {r.get('account_number')} ({r.get('account_type')}): Balance: {r.get('currency', 'NPR')} {r.get('current_balance')} (Owner: {r.get('belongs_to_customer')})."
-                )
-            return "Account Details:\n" + "\n".join(lines)
-
-        elif predicate.table == "entities":
-            # Interest rates
-            lines = []
-            for r in result.rows:
-                lines.append(
-                    f"Product: {r.get('applies_to')}, Rate: {r.get('rate_value')}% ({r.get('rate_type')})."
-                )
-            return "NovBank Interest Rates:\n" + "\n".join(lines)
+            return self._format_customer_response(q, result)
+        if predicate.table == "loans":
+            return self._format_loan_response(q, result)
+        if predicate.table == "accounts":
+            return self._format_account_response(result)
+        if predicate.table == "entities":
+            return self._format_entity_response(result)
 
         return "Here is the requested information."
 

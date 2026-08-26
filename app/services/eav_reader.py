@@ -1,4 +1,5 @@
 """Service for reading and querying the EAV database."""
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -145,6 +146,22 @@ class EAVReader:
         logger.info("columns_fetched", table_name=table_name, count=len(columns))
         return columns
 
+    def _format_column_line(self, col: dict[str, Any]) -> str:
+        """Format a single column's metadata flags."""
+        col_name = col.get("column_name", "unknown")
+        data_type = col.get("data_type", "unknown")
+        flags = [
+            label
+            for flag, label in (
+                ("is_primary_key", "primary_key"),
+                ("is_foreign_key", "foreign_key"),
+                ("is_sensitive", "SENSITIVE"),
+            )
+            if col.get(flag)
+        ]
+        flag_str = f" [{', '.join(flags)}]" if flags else ""
+        return f"    - {col_name} ({data_type}){flag_str}"
+
     async def get_schema_description(
         self,
         session: AsyncSession,
@@ -165,18 +182,7 @@ class EAVReader:
             columns = await self.get_table_columns(session, tbl)
             if columns:
                 lines.append("  COLUMNS:")
-                for col in columns:
-                    col_name = col.get("column_name", "unknown")
-                    data_type = col.get("data_type", "unknown")
-                    flags = []
-                    if col.get("is_primary_key"):
-                        flags.append("primary_key")
-                    if col.get("is_foreign_key"):
-                        flags.append("foreign_key")
-                    if col.get("is_sensitive"):
-                        flags.append("SENSITIVE")
-                    flag_str = f" [{', '.join(flags)}]" if flags else ""
-                    lines.append(f"    - {col_name} ({data_type}){flag_str}")
+                lines.extend(self._format_column_line(col) for col in columns)
             lines.append("")
 
         return "\n".join(lines)
@@ -246,18 +252,16 @@ class EAVReader:
 
         return attributes
 
-    def _extract_value(self, entity_value: EntityValue) -> str | float | bool | None:
+    def _extract_value(self, ev: EntityValue) -> str | float | bool | None:
         """Return the populated value from an EntityValue row."""
-        if entity_value.string_value is not None:
-            return entity_value.string_value
-        if entity_value.number_value is not None:
-            return float(entity_value.number_value)
-        if entity_value.boolean_value is not None:
-            return entity_value.boolean_value
-        if entity_value.text_value is not None:
-            return entity_value.text_value
-        if entity_value.json_value is not None:
-            return entity_value.json_value
-        if entity_value.date_value is not None:
-            return str(entity_value.date_value)
-        return None
+        if ev.string_value is not None:
+            return ev.string_value
+        if ev.number_value is not None:
+            return float(ev.number_value)
+        if ev.boolean_value is not None:
+            return ev.boolean_value
+        if ev.text_value is not None:
+            return ev.text_value
+        if ev.json_value is not None:
+            return ev.json_value
+        return str(ev.date_value) if ev.date_value is not None else None

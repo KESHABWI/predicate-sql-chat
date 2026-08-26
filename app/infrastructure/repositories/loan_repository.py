@@ -39,23 +39,10 @@ class LoanRepository(BaseEAVRepository):
         entities = list(entity_result.scalars().all())
 
         all_rows = await self._reconstruct_rows(session, entities)
-
         filtered = self._apply_conditions(
             all_rows, predicate.conditions, predicate.logical_operator
         )
-
-        if predicate.select_fields:
-            filtered = [
-                {k: v for k, v in row.items() if k in predicate.select_fields}
-                for row in filtered
-            ]
-
-        if predicate.order_by:
-            order_field = predicate.order_by
-            filtered.sort(key=lambda r: str(r.get(order_field) or ""))
-
-        limit = predicate.limit or 20
-        result = filtered[:limit]
+        result = self._post_process_rows(filtered, predicate)
 
         logger.info(
             "loan_repository_query_complete",

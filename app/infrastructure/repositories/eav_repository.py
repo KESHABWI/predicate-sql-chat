@@ -34,6 +34,22 @@ class EAVRepository(BaseEAVRepository):
         # it is a schema/metadata reader only.
         raise NotImplementedError("Use EntityRepository for predicate execution.")
 
+    def _format_column_line(self, col: dict[str, Any]) -> str:
+        """Format a single column's metadata flags."""
+        col_name = col.get("column_name", "unknown")
+        data_type = col.get("data_type", "unknown")
+        flags = [
+            label
+            for flag, label in (
+                ("is_primary_key", "primary_key"),
+                ("is_foreign_key", "foreign_key"),
+                ("is_sensitive", "SENSITIVE"),
+            )
+            if col.get(flag)
+        ]
+        flag_str = f" [{', '.join(flags)}]" if flags else ""
+        return f"    - {col_name} ({data_type}){flag_str}"
+
     async def get_schema_description(
         self,
         session: AsyncSession,
@@ -54,18 +70,7 @@ class EAVRepository(BaseEAVRepository):
             columns = await self._get_table_columns(session, tbl)
             if columns:
                 lines.append("  COLUMNS:")
-                for col in columns:
-                    col_name = col.get("column_name", "unknown")
-                    data_type = col.get("data_type", "unknown")
-                    flags = []
-                    if col.get("is_primary_key"):
-                        flags.append("primary_key")
-                    if col.get("is_foreign_key"):
-                        flags.append("foreign_key")
-                    if col.get("is_sensitive"):
-                        flags.append("SENSITIVE")
-                    flag_str = f" [{', '.join(flags)}]" if flags else ""
-                    lines.append(f"    - {col_name} ({data_type}){flag_str}")
+                lines.extend(self._format_column_line(col) for col in columns)
             lines.append("")
 
         return "\n".join(lines)
@@ -89,21 +94,19 @@ class EAVRepository(BaseEAVRepository):
             .join(Attribute, EntityValue.attribute_id == Attribute.attribute_id)
             .where(EntityValue.entity_id.in_(entity_ids))
         )
-        rows = val_result.all()
 
         attrs_map: dict[Any, dict[str, Any]] = {e.entity_id: {} for e in entities}
-        for entity_value, attribute in rows:
+        for entity_value, attribute in val_result.all():
             attrs_map[entity_value.entity_id][attribute.attribute_name] = self._extract_value(entity_value)
 
-        output: list[dict[str, Any]] = []
-        for entity in entities:
-            output.append(
-                {
-                    "entity_name": entity.entity_name,
-                    "entity_type": entity.entity_type,
-                    "attributes": attrs_map.get(entity.entity_id, {}),
-                }
-            )
+        output = [
+            {
+                "entity_name": entity.entity_name,
+                "entity_type": entity.entity_type,
+                "attributes": attrs_map.get(entity.entity_id, {}),
+            }
+            for entity in entities
+        ]
 
         logger.info("entities_fetched", entity_type=entity_type, count=len(output))
         return output

@@ -24,6 +24,81 @@ from app.infrastructure.repositories.eav_repository import EAVRepository
 
 # A rule-based LLM provider for scenarios to ensure fast, deterministic tests
 # when real LLM APIs are unavailable or rate-limited.
+_TEST_PREDICATE_RULES: list[tuple[tuple[str, ...], PredicateExpression | None]] = [
+    (("hello", "who are you", "capital", "france"), None),
+    (
+        ("customers from nepal",),
+        PredicateExpression(
+            table="customers",
+            conditions=[
+                FilterCondition(
+                    field="address_country",
+                    operator=ComparisonOperator.EQ,
+                    value="Nepal",
+                )
+            ],
+        ),
+    ),
+    (
+        ("aarav sharma",),
+        PredicateExpression(
+            table="customers",
+            conditions=[
+                FilterCondition(
+                    field="full_name",
+                    operator=ComparisonOperator.EQ,
+                    value="Aarav Sharma",
+                )
+            ],
+        ),
+    ),
+    (
+        ("overdue loans",),
+        PredicateExpression(
+            table="loans",
+            conditions=[
+                FilterCondition(
+                    field="loan_status",
+                    operator=ComparisonOperator.EQ,
+                    value="overdue",
+                )
+            ],
+        ),
+    ),
+    (
+        ("checking accounts",),
+        PredicateExpression(
+            table="accounts",
+            conditions=[
+                FilterCondition(
+                    field="account_type",
+                    operator=ComparisonOperator.EQ,
+                    value="checking",
+                ),
+                FilterCondition(
+                    field="current_balance",
+                    operator=ComparisonOperator.GT,
+                    value=10000,
+                ),
+            ],
+        ),
+    ),
+    (
+        ("bachat khata",),
+        PredicateExpression(
+            table="accounts",
+            conditions=[
+                FilterCondition(
+                    field="account_type",
+                    operator=ComparisonOperator.EQ,
+                    value="savings",
+                )
+            ],
+        ),
+    ),
+]
+
+
 class ScenarioLLMProvider(LLMProvider):
     def __init__(self, real_provider: LLMProvider | None = None) -> None:
         self.real_provider = real_provider
@@ -35,79 +110,12 @@ class ScenarioLLMProvider(LLMProvider):
             try:
                 return await self.real_provider.generate_predicate(question, schema)
             except (RuntimeError, ValueError, TimeoutError, OSError):
-                # Fall back to deterministic rule-based parser for offline/test environments
                 pass
 
         q = question.lower()
-        if "hello" in q or "who are you" in q:
-            return None
-        if "capital" in q or "france" in q:
-            return None
-
-        if "customers from nepal" in q:
-            return PredicateExpression(
-                table="customers",
-                conditions=[
-                    FilterCondition(
-                        field="address_country",
-                        operator=ComparisonOperator.EQ,
-                        value="Nepal",
-                    )
-                ],
-            )
-
-        if "aarav sharma" in q:
-            return PredicateExpression(
-                table="customers",
-                conditions=[
-                    FilterCondition(
-                        field="full_name",
-                        operator=ComparisonOperator.EQ,
-                        value="Aarav Sharma",
-                    )
-                ],
-            )
-
-        if "overdue loans" in q:
-            return PredicateExpression(
-                table="loans",
-                conditions=[
-                    FilterCondition(
-                        field="loan_status",
-                        operator=ComparisonOperator.EQ,
-                        value="overdue",
-                    )
-                ],
-            )
-
-        if "checking accounts" in q and ("greater than" in q or "10000" in q):
-            return PredicateExpression(
-                table="accounts",
-                conditions=[
-                    FilterCondition(
-                        field="account_type",
-                        operator=ComparisonOperator.EQ,
-                        value="checking",
-                    ),
-                    FilterCondition(
-                        field="current_balance",
-                        operator=ComparisonOperator.GT,
-                        value=10000,
-                    ),
-                ],
-            )
-
-        if "bachat khata" in q:
-            return PredicateExpression(
-                table="accounts",
-                conditions=[
-                    FilterCondition(
-                        field="account_type",
-                        operator=ComparisonOperator.EQ,
-                        value="savings",
-                    )
-                ],
-            )
+        for keywords, pred in _TEST_PREDICATE_RULES:
+            if any(k in q for k in keywords):
+                return pred
 
         return None
 

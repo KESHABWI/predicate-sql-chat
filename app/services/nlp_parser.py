@@ -133,7 +133,7 @@ class NLPParser:
 
             return predicate
 
-        except Exception as error:
+        except (RuntimeError, ValueError, TypeError, KeyError, TimeoutError, OSError) as error:
             logger.error(
                 "nlp_parsing_failed",
                 error=str(error),
@@ -160,7 +160,7 @@ class NLPParser:
 
             return str(response.content)
 
-        except Exception as error:
+        except (RuntimeError, ValueError, TypeError, KeyError, TimeoutError, OSError) as error:
             logger.error(
                 "chat_fallback_failed",
                 error=str(error),

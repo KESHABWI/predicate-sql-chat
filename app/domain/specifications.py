@@ -20,11 +20,8 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from typing import Generic, TypeVar
 
 from app.domain.predicates import ComparisonOperator, PredicateExpression
-
-T = TypeVar("T")
 
 # ── Sentinel patterns ──────────────────────────────────────────────────────
 
@@ -48,7 +45,7 @@ SENSITIVE_FIELDS: frozenset[str] = frozenset({"date_of_birth"})
 # ── Abstract base ──────────────────────────────────────────────────────────
 
 
-class Specification(ABC, Generic[T]):
+class Specification[T](ABC):
     """Abstract base for composable, independently testable specifications."""
 
     @abstractmethod
@@ -70,7 +67,7 @@ class Specification(ABC, Generic[T]):
         return NotSpecification(self)
 
 
-class AndSpecification(Specification[T]):
+class AndSpecification[T](Specification[T]):
     """Composite spec that is satisfied when both left AND right specs are satisfied."""
 
     def __init__(self, left: Specification[T], right: Specification[T]) -> None:
@@ -88,7 +85,7 @@ class AndSpecification(Specification[T]):
         return self._right.reason(candidate)
 
 
-class OrSpecification(Specification[T]):
+class OrSpecification[T](Specification[T]):
     """Composite spec that is satisfied when either left OR right spec is satisfied."""
 
     def __init__(self, left: Specification[T], right: Specification[T]) -> None:
@@ -104,7 +101,7 @@ class OrSpecification(Specification[T]):
         return f"{self._left.reason(candidate)} OR {self._right.reason(candidate)}"
 
 
-class NotSpecification(Specification[T]):
+class NotSpecification[T](Specification[T]):
     """Composite spec that inverts another specification."""
 
     def __init__(self, spec: Specification[T]) -> None:

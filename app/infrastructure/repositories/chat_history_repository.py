@@ -131,6 +131,22 @@ class ChatHistoryRepository:
                 cause=exc,
             ) from exc
 
+    async def _ensure_session_exists(
+        self,
+        session: AsyncSession,
+        session_id: uuid.UUID,
+        first_content: str,
+    ) -> None:
+        """Create session if it does not yet exist using first message content as title."""
+        chat_sess = await self.get_session(session, session_id)
+        if chat_sess is None:
+            title = (
+                first_content[:30] + "..."
+                if len(first_content) > 30
+                else first_content
+            )
+            await self.create_session(session, session_id, title)
+
     async def create_messages(
         self,
         session: AsyncSession,
@@ -141,15 +157,7 @@ class ChatHistoryRepository:
         if not messages:
             return []
         try:
-            chat_sess = await self.get_session(session, session_id)
-            if chat_sess is None:
-                first_content = messages[0][1]
-                title = (
-                    first_content[:30] + "..."
-                    if len(first_content) > 30
-                    else first_content
-                )
-                await self.create_session(session, session_id, title)
+            await self._ensure_session_exists(session, session_id, messages[0][1])
 
             created_msgs = [
                 ChatMessage(session_id=session_id, role=role, content=content)

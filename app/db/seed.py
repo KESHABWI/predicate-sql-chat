@@ -158,15 +158,8 @@ ATTRIBUTES: dict[str, tuple[str, str]] = {
 }
 
 
-async def seed_database(session: AsyncSession) -> None:
-    """Seed all EAV data. Safe to call on every startup — skips if data exists."""
-
-    existing_count = await session.scalar(select(func.count()).select_from(Entity))
-    if existing_count and existing_count > 0:
-        logger.info("eav_seed_skipped", existing_entities=existing_count)
-        return
-
-    # ── Attributes ─────────────────────────────────────────────────────────
+async def _seed_attributes(session: AsyncSession) -> dict[str, Attribute]:
+    """Create and persist all Attribute entities."""
     attr_objects: dict[str, Attribute] = {}
     for attr_name, (data_type, desc) in ATTRIBUTES.items():
         attr = Attribute(
@@ -179,12 +172,14 @@ async def seed_database(session: AsyncSession) -> None:
     session.add_all(list(attr_objects.values()))
     await session.flush()
     logger.info("attributes_created", count=len(attr_objects))
+    return attr_objects
 
-    # ── Bank ───────────────────────────────────────────────────────────────
+
+def _seed_bank(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build the bank entity and attributes."""
     entities_to_add: list[Entity] = []
     values_to_add: list[EntityValue] = []
 
-    # ── Bank ───────────────────────────────────────────────────────────────
     bank = make_entity(
         "NovBank International",
         "bank",
@@ -208,8 +203,13 @@ async def seed_database(session: AsyncSession) -> None:
         make_value(bank, attr_objects["is_active"], boolean_value=True),
     ])
     logger.info("bank_created")
+    return entities_to_add, values_to_add
 
-    # ── Branches ───────────────────────────────────────────────────────────
+
+def _seed_branches(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build branch entities and attributes."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     branches = [
         # (name, city, district, country, code, manager, address, phone)
         (
@@ -297,10 +297,13 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(branch_entity, attr_objects["is_active"], boolean_value=True),
         ])
     logger.info("branches_created", count=len(branches))
+    return entities_to_add, values_to_add
 
-    # ── Customers ──────────────────────────────────────────────────────────
-    # Tuple: (name, email, phone, city, district, province, country, kyc, kyc_date,
-    #         risk, occupation, street, customer_since, language, branch)
+
+def _seed_customers(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build customer entities and attributes."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     customers_data = [
         # ── Nepali customers ──────────────────────────────────────────────
         (
@@ -526,10 +529,13 @@ async def seed_database(session: AsyncSession) -> None:
             )
         values_to_add.extend(cust_values)
     logger.info("customers_created", count=len(customers_data))
+    return entities_to_add, values_to_add
 
-    # ── Accounts ───────────────────────────────────────────────────────────
-    # Tuple: (acc_num, type, status, currency, balance, avail, interest_rate,
-    #         opened_date, last_txn, min_balance, owner, branch)
+
+def _seed_accounts(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build account entities and attributes."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     accounts_data = [
         # Aarav Sharma — 2 accounts
         (
@@ -794,11 +800,13 @@ async def seed_database(session: AsyncSession) -> None:
             )
         values_to_add.extend(acc_values)
     logger.info("accounts_created", count=len(accounts_data))
+    return entities_to_add, values_to_add
 
-    # ── Loans ──────────────────────────────────────────────────────────────
-    # Tuple: (ref, type, principal, outstanding, rate, status,
-    #         installment, term_months, disbursement, due_date, next_payment,
-    #         collateral, account)
+
+def _seed_loans(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build loan entities and attributes."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     loans_data = [
         # Aarav Sharma — home loan
         (
@@ -982,9 +990,13 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(loan, attr_objects["belongs_to_account"], string_value=belongs_acc),
         ])
     logger.info("loans_created", count=len(loans_data))
+    return entities_to_add, values_to_add
 
-    # ── Interest Rates ─────────────────────────────────────────────────────
-    # Tuple: (name, applies_to, rate_val, rate_type, effective_date)
+
+def _seed_interest_rates(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build interest rate entities and attributes."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     rates_data = [
         ("SavingsRate_NPR", "savings_account_npr", 5.00, "fixed", "2024-07-01"),
         ("SavingsRate_USD", "savings_account_usd", 3.50, "fixed", "2024-07-01"),
@@ -1015,8 +1027,13 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(rate_entity, attr_objects["effective_date"], string_value=eff_date),
         ])
     logger.info("interest_rates_created", count=len(rates_data))
+    return entities_to_add, values_to_add
 
-    # ── Table metadata ─────────────────────────────────────────────────────
+
+def _seed_schema_metadata(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build table, column, and relationship metadata entities."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     tables_data = [
         ("customers", "public", "customer_id", "Bank customers with KYC data"),
         ("accounts", "public", "account_id", "Bank accounts owned by customers"),
@@ -1341,8 +1358,13 @@ async def seed_database(session: AsyncSession) -> None:
             make_value(rel, attr_objects["relationship_type"], string_value=rel_type),
         ])
     logger.info("relationships_created", count=len(relationships_data))
+    return entities_to_add, values_to_add
 
-    # ── Predicates ─────────────────────────────────────────────────────────
+
+def _seed_templates_and_synonyms(attr_objects: dict[str, Attribute]) -> tuple[list[Entity], list[EntityValue]]:
+    """Build predicate, SQL template, synonym, and intent entities."""
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
     predicates_data = [
         {
             "name": "CheckBalance",
@@ -1605,6 +1627,34 @@ async def seed_database(session: AsyncSession) -> None:
             ),
         ])
     logger.info("intents_created", count=len(intents_data))
+    return entities_to_add, values_to_add
+
+
+async def seed_database(session: AsyncSession) -> None:
+    """Seed all EAV data. Safe to call on every startup — skips if data exists."""
+    existing_count = await session.scalar(select(func.count()).select_from(Entity))
+    if existing_count and existing_count > 0:
+        logger.info("eav_seed_skipped", existing_entities=existing_count)
+        return
+
+    attr_objects = await _seed_attributes(session)
+
+    entities_to_add: list[Entity] = []
+    values_to_add: list[EntityValue] = []
+
+    for builder in (
+        _seed_bank,
+        _seed_branches,
+        _seed_customers,
+        _seed_accounts,
+        _seed_loans,
+        _seed_interest_rates,
+        _seed_schema_metadata,
+        _seed_templates_and_synonyms,
+    ):
+        e_list, v_list = builder(attr_objects)
+        entities_to_add.extend(e_list)
+        values_to_add.extend(v_list)
 
     session.add_all(entities_to_add)
     session.add_all(values_to_add)
@@ -1612,11 +1662,8 @@ async def seed_database(session: AsyncSession) -> None:
     logger.info(
         "eav_seed_completed",
         total_attributes=len(ATTRIBUTES),
-        customers=len(customers_data),
-        accounts=len(accounts_data),
-        loans=len(loans_data),
-        branches=len(branches),
-        interest_rates=len(rates_data),
+        total_entities=len(entities_to_add),
+        total_values=len(values_to_add),
     )
 
 
@@ -1625,8 +1672,6 @@ if __name__ == "__main__":
     import sys
 
     from app.db.base import Base, async_engine, async_session_factory
-    from app.db.models.chat_history import ChatMessage, ChatSession  # noqa: F401
-    from app.db.models.eav import Attribute, Entity, EntityValue  # noqa: F401
 
     async def main() -> None:
         if "--reset" in sys.argv:
@@ -1637,3 +1682,4 @@ if __name__ == "__main__":
             await seed_database(session)
 
     asyncio.run(main())
+

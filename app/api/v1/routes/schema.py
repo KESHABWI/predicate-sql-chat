@@ -7,13 +7,20 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import RepositoryError
+from app.core.security import verify_api_key
 from app.db.base import get_async_session
 from app.db.models.eav import Entity
 from app.infrastructure.repositories.eav_repository import EAVRepository
 
-router = APIRouter(prefix="/schema", tags=["Schema Introspection"])
+router = APIRouter(
+    prefix="/schema",
+    tags=["Schema Introspection"],
+    dependencies=[Depends(verify_api_key)],
+)
 eav_repo = EAVRepository()
 
 
@@ -95,7 +102,7 @@ async def get_db_schema_metadata(
             tables=tables, raw_schema_text=raw_schema_text
         )
 
-    except Exception as exc:
+    except (RepositoryError, SQLAlchemyError, RuntimeError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to load schema introspection: {exc}",

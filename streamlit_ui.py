@@ -162,6 +162,37 @@ def delete_session(session_id: str) -> None:
         st.error(f"Failed to delete session: {e}")
 
 
+def _render_meta_tags(meta: dict | None) -> str:
+    """Build metadata tag HTML elements for assistant message bubbles."""
+    if not meta:
+        return ""
+    import html as html_lib
+
+    tags: list[str] = []
+    if meta.get("predicate"):
+        pred = meta["predicate"]
+        table = html_lib.escape(str(pred.get("table", "")))
+        conditions = pred.get("conditions", [])
+        if conditions:
+            first = conditions[0]
+            field = html_lib.escape(str(first.get("field", "")))
+            op = html_lib.escape(str(first.get("operator", "")))
+            label = f"{table} · {field} {op}" if field else table
+        else:
+            label = table
+        badge = f" +{len(conditions) - 1}" if len(conditions) > 1 else ""
+        tags.append(f'<span class="meta-tag predicate">🔍 {label}{badge}</span>')
+
+    if meta.get("query_result") is not None:
+        rows = meta["query_result"].get("row_count", 0)
+        if rows > 0:
+            tags.append(f'<span class="meta-tag rows">📊 {rows} row{"s" if rows != 1 else ""}</span>')
+        else:
+            tags.append('<span class="meta-tag no-data">⚠ No data found</span>')
+
+    return f'<div style="margin-top:8px">{"".join(tags)}</div>' if tags else ""
+
+
 def _bubble_html(
     role: str, content: str, meta: dict | None = None, streaming: bool = False
 ) -> str:
@@ -177,44 +208,15 @@ def _bubble_html(
             f'<div class="bubble user">{safe_content}</div>'
             "</div>"
         )
-    else:
-        meta_html = ""
-        if meta:
-            if meta.get("predicate"):
-                pred = meta["predicate"]
-                # PredicateExpression fields: table, conditions[{field, operator, value}]
-                table = html_lib.escape(str(pred.get("table", "")))
-                conditions = pred.get("conditions", [])
-                if conditions:
-                    first = conditions[0]
-                    field = html_lib.escape(str(first.get("field", "")))
-                    op = html_lib.escape(str(first.get("operator", "")))
-                    # Show "table · field op" e.g. "customers · balance gt"
-                    label = f"{table} · {field} {op}" if field else table
-                else:
-                    label = table
-                # Add condition count badge if multiple conditions
-                badge = f" +{len(conditions) - 1}" if len(conditions) > 1 else ""
-                meta_html += (
-                    f'<span class="meta-tag predicate">🔍 {label}{badge}</span>'
-                )
-            if meta.get("query_result") is not None:
-                rows = meta["query_result"].get("row_count", 0)
-                if rows > 0:
-                    meta_html += f'<span class="meta-tag rows">📊 {rows} row{"s" if rows != 1 else ""}</span>'
-                else:
-                    meta_html += '<span class="meta-tag no-data">⚠ No data found</span>'
 
-        cursor = '<span style="opacity:0.5">▌</span>' if streaming else ""
-        meta_section = (
-            f'<div style="margin-top:8px">{meta_html}</div>' if meta_html else ""
-        )
-        return (
-            '<div class="msg-wrapper bot">'
-            '<div class="avatar bot">🏦</div>'
-            f'<div class="bubble bot">{safe_content}{cursor}{meta_section}</div>'
-            "</div>"
-        )
+    cursor = '<span style="opacity:0.5">▌</span>' if streaming else ""
+    meta_section = _render_meta_tags(meta)
+    return (
+        '<div class="msg-wrapper bot">'
+        '<div class="avatar bot">🏦</div>'
+        f'<div class="bubble bot">{safe_content}{cursor}{meta_section}</div>'
+        "</div>"
+    )
 
 
 def render_message(role: str, content: str, meta: dict | None = None) -> None:

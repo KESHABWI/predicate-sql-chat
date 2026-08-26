@@ -14,7 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.db.models.eav import Entity
-from app.domain.predicates import LogicalOperator, PredicateExpression
+from app.domain.predicates import (
+    FilterCondition,
+    LogicalOperator,
+    PredicateExpression,
+)
 from app.infrastructure.repositories.base import BaseEAVRepository
 from app.infrastructure.repositories.operator_dispatch import SQL_OPERATOR_HANDLERS
 
@@ -29,22 +33,12 @@ _ENTITY_MODEL_COLUMNS: frozenset[str] = frozenset(
 class EntityRepository(BaseEAVRepository):
     """Repository for direct `entities` table queries with EAV enrichment."""
 
-    async def get_by_predicate(
-        self,
-        predicate: PredicateExpression,
-        session: AsyncSession,
-    ) -> list[dict[str, Any]]:
-        """
-        Build a SQLAlchemy query from the predicate, execute it against the
-        entities table, and enrich each row with its EAV attribute values.
-        """
-        query = select(Entity)
+    def _build_where_clauses(self, conditions: list[FilterCondition]) -> list[Any]:
+        """Convert predicate conditions on Entity model columns into SQLAlchemy expressions."""
         where_clauses = []
-
-        for condition in predicate.conditions:
+        for condition in conditions:
             if condition.field not in _ENTITY_MODEL_COLUMNS:
-                continue  # non-model fields are ignored at SQL level (EAV enrichment handles them)
-
+                continue
             column = getattr(Entity, condition.field, None)
             if column is None:
                 continue
@@ -59,6 +53,19 @@ class EntityRepository(BaseEAVRepository):
                 continue
 
             where_clauses.append(handler(column, condition.value))
+        return where_clauses
+
+    async def get_by_predicate(
+        self,
+        predicate: PredicateExpression,
+        session: AsyncSession,
+    ) -> list[dict[str, Any]]:
+        """
+        Build a SQLAlchemy query from the predicate, execute it against the
+        entities table, and enrich each row with its EAV attribute values.
+        """
+        query = select(Entity)
+        where_clauses = self._build_where_clauses(predicate.conditions)
 
         if where_clauses:
             combiner = (
@@ -73,11 +80,7 @@ class EntityRepository(BaseEAVRepository):
         entities = list(result.scalars().all())
 
         raw_rows = await self._reconstruct_rows(session, entities)
-        enriched_rows: list[dict[str, Any]] = []
-        for row in raw_rows:
-            if predicate.select_fields:
-                row = {k: v for k, v in row.items() if k in predicate.select_fields}
-            enriched_rows.append(row)
+        enriched_rows = self._post_process_rows(raw_rows, predicate)
 
         logger.info(
             "entity_repository_query_complete",

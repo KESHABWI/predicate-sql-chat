@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.query_executor import QueryExecutorService
@@ -61,7 +62,7 @@ def make_load_schema_node(
         try:
             schema = await eav_repo.get_schema_description(session)
             return {"schema_description": schema}
-        except (RepositoryError, RuntimeError, Exception) as exc:
+        except (RepositoryError, RuntimeError, SQLAlchemyError) as exc:
             logger.error("load_schema_node_failed", error=str(exc))
             return {"error": f"Failed to load schema: {exc}"}
 
@@ -150,6 +151,24 @@ def make_execute_query_node(
     return execute_query_node
 
 
+async def _build_response_text(
+    llm_provider: LLMProvider,
+    question: str,
+    predicate: Any,
+    query_result: Any,
+) -> str:
+    """Helper to route response generation based on predicate and query results."""
+    if predicate is None or query_result is None:
+        return await llm_provider.chat(question)
+    if query_result.row_count == 0:
+        return "I could not find any data matching your question."
+    return await llm_provider.generate_response(
+        question=question,
+        predicate=predicate,
+        result=query_result,
+    )
+
+
 def make_generate_response_node(
     llm_provider: LLMProvider,
 ) -> Callable[[ChatState, RunnableConfig], Awaitable[dict[str, Any]]]:
@@ -173,16 +192,9 @@ def make_generate_response_node(
         query_result = state.get("query_result")
 
         try:
-            if predicate is None or query_result is None:
-                answer = await llm_provider.chat(question)
-            elif query_result.row_count == 0:
-                answer = "I could not find any data matching your question."
-            else:
-                answer = await llm_provider.generate_response(
-                    question=question,
-                    predicate=predicate,
-                    result=query_result,
-                )
+            answer = await _build_response_text(
+                llm_provider, question, predicate, query_result
+            )
             return {"answer": answer}
         except NoValidProviderError as exc:
             logger.error("generate_response_node_no_provider", error=str(exc))

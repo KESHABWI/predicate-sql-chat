@@ -18,6 +18,7 @@ import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.query_executor import QueryExecutorService
@@ -63,6 +64,45 @@ class ChatUseCase:
         self._query_executor = query_executor
         self._chat_history_repo = ChatHistoryRepository()
         self._graph = build_chat_graph(llm_provider, eav_repo, query_executor)
+
+    async def _persist_chat_history(
+        self,
+        session: AsyncSession,
+        session_id: str,
+        messages: list[tuple[str, str]],
+    ) -> None:
+        """Persist message pairs into chat history repository safely."""
+        try:
+            session_uuid = uuid.UUID(session_id)
+            await self._chat_history_repo.create_messages(
+                session,
+                session_uuid,
+                messages,
+            )
+        except (RepositoryError, ValueError, SQLAlchemyError) as exc:
+            logger.warning("failed_to_persist_chat_history", error=str(exc))
+
+    def _stream_chunks(
+        self,
+        question: str,
+        predicate: PredicateExpression | None,
+        query_result: QueryResult | None,
+    ) -> AsyncIterator[str]:
+        """Return the appropriate async stream based on predicate and query result."""
+        if predicate is None or query_result is None:
+            return self._llm_provider.chat_stream(question)
+
+        if query_result.row_count == 0:
+            async def _empty_result_stream() -> AsyncIterator[str]:
+                yield "I could not find any data matching your question."
+
+            return _empty_result_stream()
+
+        return self._llm_provider.generate_response_stream(
+            question=question,
+            predicate=predicate,
+            result=query_result,
+        )
 
     async def handle(
         self,
@@ -119,15 +159,11 @@ class ChatUseCase:
             answer = final_state.get("answer", "No answer generated.")
 
             # Save to chat history
-            try:
-                session_uuid = uuid.UUID(session_id)
-                await self._chat_history_repo.create_messages(
-                    session,
-                    session_uuid,
-                    [("user", question), ("assistant", answer)],
-                )
-            except (RepositoryError, ValueError, Exception) as exc:
-                logger.warning("failed_to_persist_chat_history", error=str(exc))
+            await self._persist_chat_history(
+                session,
+                session_id,
+                [("user", question), ("assistant", answer)],
+            )
 
             logger.info(
                 "use_case_completed",
@@ -169,7 +205,6 @@ class ChatUseCase:
         )
 
         if final_state.get("error"):
-            # Return a simple stream with the error
             async def error_stream() -> AsyncIterator[str]:
                 yield f"Error: {final_state['error']}"
 
@@ -183,38 +218,19 @@ class ChatUseCase:
             """Async generator that streams LLM response tokens and persists the full answer."""
             response_chunks: list[str] = []
             try:
-                if predicate is None or query_result is None:
-                    async for chunk in self._llm_provider.chat_stream(question):
-                        response_chunks.append(chunk)
-                        yield chunk
-                elif query_result.row_count == 0:
-                    chunk = "I could not find any data matching your question."
+                stream_iter = self._stream_chunks(question, predicate, query_result)
+                async for chunk in stream_iter:
                     response_chunks.append(chunk)
                     yield chunk
-                else:
-                    async for chunk in self._llm_provider.generate_response_stream(
-                        question=question,
-                        predicate=predicate,
-                        result=query_result,
-                    ):
-                        response_chunks.append(chunk)
-                        yield chunk
 
-                # Save to database upon completion
                 full_response = "".join(response_chunks)
-                try:
-                    session_uuid = uuid.UUID(session_id)
-                    await self._chat_history_repo.create_messages(
-                        session,
-                        session_uuid,
-                        [("user", question), ("assistant", full_response)],
-                    )
-                except (RepositoryError, ValueError, Exception) as exc:
-                    logger.warning(
-                        "failed_to_persist_chat_history_stream", error=str(exc)
-                    )
-
+                await self._persist_chat_history(
+                    session,
+                    session_id,
+                    [("user", question), ("assistant", full_response)],
+                )
             finally:
                 clear_request_context()
 
         return predicate, query_result, response_stream_generator()
+

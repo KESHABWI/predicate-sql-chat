@@ -25,19 +25,48 @@ ENTITY_MODEL_COLUMNS = {
     "created_at",
 }
 
+_PYTHON_HANDLERS: dict[ComparisonOperator, Any] = {
+    ComparisonOperator.EQ: lambda r, v: str(r).lower() == str(v).lower(),
+    ComparisonOperator.NEQ: lambda r, v: str(r).lower() != str(v).lower(),
+    ComparisonOperator.GT: lambda r, v: float(r) > float(v),
+    ComparisonOperator.GTE: lambda r, v: float(r) >= float(v),
+    ComparisonOperator.LT: lambda r, v: float(r) < float(v),
+    ComparisonOperator.LTE: lambda r, v: float(r) <= float(v),
+    ComparisonOperator.LIKE: lambda r, v: str(v).replace("%", "").lower() in str(r).lower(),
+    ComparisonOperator.IN: lambda r, v: str(r).lower() in [str(x).lower() for x in v],
+}
+
+_SQL_HANDLERS: dict[ComparisonOperator, Any] = {
+    ComparisonOperator.EQ: lambda col, val: col == val,
+    ComparisonOperator.NEQ: lambda col, val: col != val,
+    ComparisonOperator.GT: lambda col, val: col > val,
+    ComparisonOperator.GTE: lambda col, val: col >= val,
+    ComparisonOperator.LT: lambda col, val: col < val,
+    ComparisonOperator.LTE: lambda col, val: col <= val,
+    ComparisonOperator.LIKE: lambda col, val: col.like(val),
+    ComparisonOperator.IN: lambda col, val: col.in_(val),
+}
+
+
+def _project_and_paginate(
+    rows: list[dict[str, Any]], predicate: PredicateExpression
+) -> list[dict[str, Any]]:
+    """Apply select_fields projection, ordering, and limit bounds to result rows."""
+    result = rows
+    if predicate.select_fields:
+        result = [
+            {k: v for k, v in row.items() if k in predicate.select_fields}
+            for row in result
+        ]
+    if predicate.order_by:
+        order_field = predicate.order_by
+        result = sorted(result, key=lambda row: str(row.get(order_field) or ""))
+    limit = predicate.limit or 20
+    return result[:limit]
+
 
 class QueryExecutor:
-    """
-    Executes a PredicateExpression against the EAV database.
-
-    For entities table:
-        → queries entities directly then enriches rows with
-          attribute values from entity_values
-
-    For logical tables (customers, accounts, loans):
-        → reads entities by entity_type then reconstructs
-          rows from attribute values
-    """
+    """Executes a PredicateExpression against the EAV database."""
 
     async def execute(
         self,
@@ -72,27 +101,22 @@ class QueryExecutor:
         """
         Query the entities table and enrich each row with
         its attribute values from entity_values.
-
-        This allows select_fields like rate_value, applies_to
-        to work even though they are not columns on Entity.
         """
         query = select(Entity)
 
-        # Build WHERE from conditions
-        where_clauses = []
-        for condition in predicate.conditions:
-            if condition.field in ENTITY_MODEL_COLUMNS:
-                column = getattr(Entity, condition.field, None)
-                if column is not None:
-                    clause = self._build_clause(column, condition)
-                    if clause is not None:
-                        where_clauses.append(clause)
+        where_clauses = [
+            clause
+            for cond in predicate.conditions
+            if cond.field in ENTITY_MODEL_COLUMNS
+            for col in [getattr(Entity, cond.field, None)]
+            if col is not None
+            for clause in [self._build_clause(col, cond)]
+            if clause is not None
+        ]
 
         if where_clauses:
-            if predicate.logical_operator == LogicalOperator.AND:
-                query = query.where(and_(*where_clauses))
-            else:
-                query = query.where(or_(*where_clauses))
+            combiner = and_ if predicate.logical_operator == LogicalOperator.AND else or_
+            query = query.where(combiner(*where_clauses))
 
         limit = predicate.limit or 20
         query = query.limit(limit)
@@ -103,24 +127,18 @@ class QueryExecutor:
         if not entities:
             return []
 
-        # Batch enrich all entities with their EAV attribute values in chunked queries
         entity_attrs = await self._get_entities_attributes_batch(session, entities)
 
-        enriched_rows: list[dict[str, Any]] = []
-        for entity in entities:
-            row: dict[str, Any] = {
+        enriched_rows: list[dict[str, Any]] = [
+            {
                 "entity_name": entity.entity_name,
                 "entity_type": entity.entity_type,
+                **entity_attrs.get(entity.entity_id, {}),
             }
-            row.update(entity_attrs.get(entity.entity_id, {}))
+            for entity in entities
+        ]
 
-            # Apply select_fields filter
-            if predicate.select_fields:
-                row = {k: v for k, v in row.items() if k in predicate.select_fields}
-
-            enriched_rows.append(row)
-
-        return enriched_rows
+        return _project_and_paginate(enriched_rows, predicate)
 
     async def _execute_eav_lookup(
         self,
@@ -148,37 +166,22 @@ class QueryExecutor:
         if not entities:
             return []
 
-        # Batch fetch attributes for all entities
         entity_attrs = await self._get_entities_attributes_batch(session, entities)
 
-        all_rows: list[dict[str, Any]] = []
-        for entity in entities:
-            row: dict[str, Any] = {
+        all_rows = [
+            {
                 "entity_name": entity.entity_name,
                 "entity_type": entity.entity_type,
                 **entity_attrs.get(entity.entity_id, {}),
             }
-            all_rows.append(row)
+            for entity in entities
+        ]
 
-        # Apply conditions in Python
         filtered_rows = self._apply_conditions(
             all_rows, predicate.conditions, predicate.logical_operator
         )
 
-        # Apply select_fields
-        if predicate.select_fields:
-            filtered_rows = [
-                {k: v for k, v in row.items() if k in predicate.select_fields}
-                for row in filtered_rows
-            ]
-
-        # Apply order_by
-        if predicate.order_by:
-            order_field = predicate.order_by
-            filtered_rows.sort(key=lambda row: str(row.get(order_field) or ""))
-
-        limit = predicate.limit or 20
-        return filtered_rows[:limit]
+        return _project_and_paginate(filtered_rows, predicate)
 
     async def _get_entities_attributes_batch(
         self,
@@ -206,28 +209,6 @@ class QueryExecutor:
                 )
         return entity_attrs
 
-    async def _get_entity_attributes(
-        self,
-        session: AsyncSession,
-        entity: Entity,
-    ) -> dict[str, Any]:
-        """Fetch all EAV attribute values for an entity as a flat dict."""
-        attrs = await self._get_entities_attributes_batch(session, [entity])
-        return attrs.get(entity.entity_id, {})
-
-    async def _reconstruct_row(
-        self,
-        session: AsyncSession,
-        entity: Entity,
-    ) -> dict[str, Any]:
-        """Build a flat dict from an entity and all its EAV values."""
-        attr_values = await self._get_entity_attributes(session, entity)
-        return {
-            "entity_name": entity.entity_name,
-            "entity_type": entity.entity_type,
-            **attr_values,
-        }
-
     def _apply_conditions(
         self,
         rows: list[dict[str, Any]],
@@ -238,13 +219,17 @@ class QueryExecutor:
         if not conditions:
             return rows
 
-        def row_matches(row: dict[str, Any]) -> bool:
-            results = [self._check_condition(row, cond) for cond in conditions]
-            if logical_operator == LogicalOperator.AND:
-                return all(results)
-            return any(results)
-
-        return [row for row in rows if row_matches(row)]
+        if logical_operator == LogicalOperator.AND:
+            return [
+                row
+                for row in rows
+                if all(self._check_condition(row, cond) for cond in conditions)
+            ]
+        return [
+            row
+            for row in rows
+            if any(self._check_condition(row, cond) for cond in conditions)
+        ]
 
     def _check_condition(
         self,
@@ -253,71 +238,33 @@ class QueryExecutor:
     ) -> bool:
         """Check if a single row satisfies a single condition."""
         row_value = row.get(condition.field)
-        condition_value = condition.value
-
         if row_value is None:
             return False
 
+        handler = _PYTHON_HANDLERS.get(condition.operator)
+        if handler is None:
+            return False
+
         try:
-            op = condition.operator
-            if op == ComparisonOperator.EQ:
-                return str(row_value).lower() == str(condition_value).lower()
-            elif op == ComparisonOperator.NEQ:
-                return str(row_value).lower() != str(condition_value).lower()
-            elif op == ComparisonOperator.GT:
-                return float(row_value) > float(condition_value)
-            elif op == ComparisonOperator.GTE:
-                return float(row_value) >= float(condition_value)
-            elif op == ComparisonOperator.LT:
-                return float(row_value) < float(condition_value)
-            elif op == ComparisonOperator.LTE:
-                return float(row_value) <= float(condition_value)
-            elif op == ComparisonOperator.LIKE:
-                pattern = str(condition_value).replace("%", "").lower()
-                return pattern in str(row_value).lower()
-            elif op == ComparisonOperator.IN:
-                values_lower = [str(v).lower() for v in condition_value]
-                return str(row_value).lower() in values_lower
+            return bool(handler(row_value, condition.value))
         except (ValueError, TypeError):
             return False
 
-        return False
-
     def _build_clause(self, column: Any, condition: FilterCondition) -> Any:
         """Build a SQLAlchemy WHERE clause for direct column queries."""
-        op = condition.operator
-        val = condition.value
+        handler = _SQL_HANDLERS.get(condition.operator)
+        return handler(column, condition.value) if handler else None
 
-        if op == ComparisonOperator.EQ:
-            return column == val
-        elif op == ComparisonOperator.NEQ:
-            return column != val
-        elif op == ComparisonOperator.GT:
-            return column > val
-        elif op == ComparisonOperator.GTE:
-            return column >= val
-        elif op == ComparisonOperator.LT:
-            return column < val
-        elif op == ComparisonOperator.LTE:
-            return column <= val
-        elif op == ComparisonOperator.LIKE:
-            return column.like(val)
-        elif op == ComparisonOperator.IN:
-            return column.in_(val)
-        return None
-
-    def _extract_value(self, entity_value: EntityValue) -> str | float | bool | None:
+    def _extract_value(self, ev: EntityValue) -> str | float | bool | None:
         """Return the populated value from an EntityValue row."""
-        if entity_value.string_value is not None:
-            return entity_value.string_value
-        if entity_value.number_value is not None:
-            return float(entity_value.number_value)
-        if entity_value.boolean_value is not None:
-            return entity_value.boolean_value
-        if entity_value.text_value is not None:
-            return entity_value.text_value
-        if entity_value.json_value is not None:
-            return entity_value.json_value
-        if entity_value.date_value is not None:
-            return str(entity_value.date_value)
-        return None
+        if ev.string_value is not None:
+            return ev.string_value
+        if ev.number_value is not None:
+            return float(ev.number_value)
+        if ev.boolean_value is not None:
+            return ev.boolean_value
+        if ev.text_value is not None:
+            return ev.text_value
+        if ev.json_value is not None:
+            return ev.json_value
+        return str(ev.date_value) if ev.date_value is not None else None
