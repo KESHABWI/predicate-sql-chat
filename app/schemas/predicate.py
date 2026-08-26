@@ -21,6 +21,7 @@ __all__ = [
     "FilterCondition",
     "LogicalOperator",
     "PredicateExpression",
-    "QueryResult",
     "PredicateExpressionStructured",
+    "QueryResult",
 ]
+

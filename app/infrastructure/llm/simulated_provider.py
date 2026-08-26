@@ -20,7 +20,7 @@ class SimulatedProvider(LLMProvider):
     """
 
     async def generate_predicate(
-        self, question: str, schema: str  # noqa: ARG002
+        self, question: str, schema: str
     ) -> PredicateExpression | None:
         """Parse natural language banking questions into PredicateExpression objects."""
         q = question.lower().strip()

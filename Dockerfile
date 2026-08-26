@@ -16,13 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml ./
 RUN pip install --upgrade pip setuptools wheel && \
     pip install uv && \
-    uv pip install --system --no-cache -r <(python -c "
-import tomllib
-with open('pyproject.toml', 'rb') as f:
-    data = tomllib.load(f)
-deps = data.get('project', {}).get('dependencies', [])
-print('\n'.join(deps))
-")
+    uv pip install --system --no-cache -r pyproject.toml
 
 # Final runtime stage
 FROM python:3.12-slim AS runner

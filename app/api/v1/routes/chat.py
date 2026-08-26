@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from functools import lru_cache
 import json
 import time
+from typing import Annotated
 import uuid
 
 from fastapi import APIRouter, Depends
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.query_executor import QueryExecutorService
 from app.application.use_cases import ChatUseCase
 from app.core.logging import get_logger
+from app.core.security import verify_api_key
 from app.db.base import get_async_session
 from app.infrastructure.llm.fallback_chain import build_fallback_chain
 from app.infrastructure.repositories.eav_repository import EAVRepository
@@ -35,11 +37,15 @@ def get_chat_use_case() -> ChatUseCase:
     )
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post(
+    "/chat",
+    response_model=ChatResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 async def handle_chat_question(
     chat_request: ChatRequest,
-    session: AsyncSession = Depends(get_async_session),
-    chat_use_case: ChatUseCase = Depends(get_chat_use_case),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    chat_use_case: Annotated[ChatUseCase, Depends(get_chat_use_case)],
 ) -> ChatResponse:
     """
     Accept a natural language banking question and return an answer using ChatUseCase.
@@ -77,11 +83,14 @@ async def handle_chat_question(
     )
 
 
-@router.post("/chat/stream")
+@router.post(
+    "/chat/stream",
+    dependencies=[Depends(verify_api_key)],
+)
 async def handle_chat_question_stream(
     chat_request: ChatRequest,
-    session: AsyncSession = Depends(get_async_session),
-    chat_use_case: ChatUseCase = Depends(get_chat_use_case),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    chat_use_case: Annotated[ChatUseCase, Depends(get_chat_use_case)],
 ) -> StreamingResponse:
     """
     Stream the natural language answer token-by-token.
@@ -123,3 +132,4 @@ async def handle_chat_question_stream(
             yield f"data: {json.dumps(chunk)}\n\n"
 
     return StreamingResponse(sse_generator(), media_type="text/event-stream")
+

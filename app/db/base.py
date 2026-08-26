@@ -19,8 +19,6 @@ settings = get_settings()
 class Base(DeclarativeBase):
     """Declarative base for all SQLAlchemy ORM models."""
 
-    pass
-
 
 async_engine = create_async_engine(
     settings.database_url,
@@ -34,7 +32,8 @@ async_session_factory = async_sessionmaker(
 )
 
 
-async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_async_session() -> AsyncGenerator[AsyncSession]:
     """FastAPI dependency that provides an async database session."""
     async with async_session_factory() as session:
         yield session
+

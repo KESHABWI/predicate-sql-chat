@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import types
 from collections.abc import Generator
-from typing import Any
+from typing import Any, Self
 
 import httpx
 
 # Load backend URL from environment, fallback to localhost:8000
 BACKEND_URL = os.getenv("BACKEND_API_URL", "http://localhost:8000/api/v1")
+API_KEY = os.getenv("API_KEY", "")
 
 
 class APIClientError(Exception):
@@ -33,18 +35,26 @@ class APIResponseError(APIClientError):
 class APIClient:
     """Consolidates all networking logic to communicate with the FastAPI backend."""
 
-    def __init__(self, base_url: str = BACKEND_URL) -> None:
+    def __init__(self, base_url: str = BACKEND_URL, api_key: str = API_KEY) -> None:
         self.base_url = base_url.rstrip("/")
-        self._client = httpx.Client(timeout=10.0)
+        headers = {}
+        if api_key:
+            headers["X-API-Key"] = api_key
+        self._client = httpx.Client(timeout=10.0, headers=headers)
 
     def close(self) -> None:
         """Close the underlying HTTP client session."""
         self._client.close()
 
-    def __enter__(self) -> APIClient:
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: types.TracebackType | None,
+    ) -> None:
         self.close()
 
     def check_health(self) -> bool:
@@ -55,8 +65,9 @@ class APIClient:
                 f"{self.base_url.replace('/api/v1', '')}/health", timeout=2.0
             )
             return response.status_code == 200
-        except (httpx.RequestError, Exception):
+        except httpx.RequestError:
             return False
+
 
     def list_sessions(self) -> list[dict[str, Any]]:
         """List all chat sessions."""
@@ -128,7 +139,7 @@ class APIClient:
         self,
         session_id: str,
         question: str,
-    ) -> Generator[dict[str, Any], None, None]:
+    ) -> Generator[dict[str, Any]]:
         """
         Send question to streaming endpoint and yield parsed Server-Sent Events.
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -43,7 +45,7 @@ class SchemaIntrospectionResponse(BaseModel):
 
 @router.get("", response_model=SchemaIntrospectionResponse)
 async def get_db_schema_metadata(
-    session: AsyncSession = Depends(get_async_session),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> SchemaIntrospectionResponse:
     """
     Return EAV schema tables with column metadata and live row counts.

@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_name: str = "predicate-sql-chat"
     app_env: str = "development"
     log_level: str = "INFO"  # Options: CRITICAL, ERROR, WARNING, INFO, DEBUG
+    api_key: str = ""  # Optional API authentication key for securing endpoints
 
     # Database
     database_url: str = "sqlite+aiosqlite:///./banking.db"

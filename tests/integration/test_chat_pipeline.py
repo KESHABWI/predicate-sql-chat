@@ -65,7 +65,7 @@ class MockLLMProvider(LLMProvider):
 
 
 @pytest_asyncio.fixture
-async def test_session() -> AsyncGenerator[AsyncSession, None]:
+async def test_session() -> AsyncGenerator[AsyncSession]:
     """Provide an in-memory SQLite session pre-seeded with EAV schema and data."""
     # Setup in-memory sqlite db
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")

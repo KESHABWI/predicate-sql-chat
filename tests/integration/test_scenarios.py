@@ -34,8 +34,9 @@ class ScenarioLLMProvider(LLMProvider):
         if os.environ.get("RUN_REAL_LLM_TESTS") == "true" and self.real_provider:
             try:
                 return await self.real_provider.generate_predicate(question, schema)
-            except Exception:
-                pass  # Fall back to rule-based parser
+            except (RuntimeError, ValueError, TimeoutError, OSError):
+                # Fall back to deterministic rule-based parser for offline/test environments
+                pass
 
         q = question.lower()
         if "hello" in q or "who are you" in q:
@@ -190,7 +191,7 @@ class ScenarioLLMProvider(LLMProvider):
 
 
 @pytest_asyncio.fixture
-async def test_session() -> AsyncGenerator[AsyncSession, None]:
+async def test_session() -> AsyncGenerator[AsyncSession]:
     """Provide an in-memory SQLite session with seeded EAV data."""
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 
@@ -216,8 +217,8 @@ def chat_use_case() -> ChatUseCase:
     real_llm = None
     try:
         real_llm = build_fallback_chain()
-    except Exception:
-        pass
+    except (RuntimeError, ValueError, KeyError):
+        real_llm = None
 
     llm_provider = ScenarioLLMProvider(real_provider=real_llm)
     eav_repo = EAVRepository()
@@ -235,7 +236,7 @@ async def test_scenario_greeting(
     test_session: AsyncSession, chat_use_case: ChatUseCase
 ) -> None:
     """Scenario 1: Greeting or general chat should not generate database queries."""
-    """Scenario 1: Greeting or general chat should not generate database queries."""
+
     result = await chat_use_case.handle(
         question="Hello, who are you?",
         session=test_session,

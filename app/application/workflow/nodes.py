@@ -26,6 +26,7 @@ from app.application.workflow.state import ChatState
 from app.core.exceptions import (
     NoValidProviderError,
     QueryExecutionError,
+    RepositoryError,
 )
 from app.core.logging import get_logger
 from app.domain.specifications import PREDICATE_VALID_SPEC
@@ -60,7 +61,7 @@ def make_load_schema_node(
         try:
             schema = await eav_repo.get_schema_description(session)
             return {"schema_description": schema}
-        except Exception as exc:
+        except (RepositoryError, RuntimeError, Exception) as exc:
             logger.error("load_schema_node_failed", error=str(exc))
             return {"error": f"Failed to load schema: {exc}"}
 
@@ -100,7 +101,7 @@ def make_validate_predicate_node() -> Callable[
 
     async def validate_predicate_node(
         state: ChatState,
-        config: RunnableConfig,  # noqa: ARG001
+        config: RunnableConfig,
     ) -> dict[str, Any]:
         predicate = state.get("predicate")
 
@@ -117,6 +118,7 @@ def make_validate_predicate_node() -> Callable[
             }
 
         return {}
+
 
     return validate_predicate_node
 

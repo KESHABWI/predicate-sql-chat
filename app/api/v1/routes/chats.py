@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Annotated
 import uuid
 from datetime import datetime
 
@@ -58,7 +59,7 @@ class ChatMessageResponse(BaseModel):
 
 @router.get("", response_model=list[ChatSessionResponse])
 async def list_chat_sessions(
-    session: AsyncSession = Depends(get_async_session),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> list[ChatSessionResponse]:
     """List all persisted chat sessions sorted by creation time (newest first)."""
     try:
@@ -76,7 +77,7 @@ async def list_chat_sessions(
 )
 async def create_chat_session(
     request: ChatSessionCreate,
-    session: AsyncSession = Depends(get_async_session),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> ChatSessionResponse:
     """Create a new chat session with a specified ID and title."""
     try:
@@ -104,7 +105,7 @@ async def create_chat_session(
 async def rename_chat_session(
     session_id: uuid.UUID,
     request: ChatSessionRename,
-    session: AsyncSession = Depends(get_async_session),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> None:
     """Rename a chat session."""
     try:
@@ -125,7 +126,7 @@ async def rename_chat_session(
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_chat_session(
     session_id: uuid.UUID,
-    session: AsyncSession = Depends(get_async_session),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> None:
     """Delete a chat session and all its associated messages."""
     try:
@@ -146,7 +147,7 @@ async def delete_chat_session(
 @router.get("/{session_id}/messages", response_model=list[ChatMessageResponse])
 async def get_chat_messages(
     session_id: uuid.UUID,
-    session: AsyncSession = Depends(get_async_session),
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> list[ChatMessageResponse]:
     """Get all messages associated with a chat session in chronological order."""
     try:

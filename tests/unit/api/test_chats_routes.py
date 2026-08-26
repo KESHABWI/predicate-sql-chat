@@ -15,7 +15,7 @@ from app.main import app
 
 
 @pytest_asyncio.fixture
-async def api_client() -> AsyncGenerator[AsyncClient, None]:
+async def api_client() -> AsyncGenerator[AsyncClient]:
     """Fixture providing an in-memory SQLite AsyncClient for testing API endpoints."""
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
 
@@ -28,11 +28,12 @@ async def api_client() -> AsyncGenerator[AsyncClient, None]:
         class_=AsyncSession,
     )
 
-    async def override_get_async_session() -> AsyncGenerator[AsyncSession, None]:
+    async def override_get_async_session() -> AsyncGenerator[AsyncSession]:
         async with session_factory() as session:
             yield session
 
     app.dependency_overrides[get_async_session] = override_get_async_session
+
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:

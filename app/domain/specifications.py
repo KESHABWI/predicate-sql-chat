@@ -56,7 +56,7 @@ class Specification(ABC, Generic[T]):
         """Return True if the candidate satisfies this specification."""
         ...
 
-    def reason(self, candidate: T) -> str:  # noqa: ARG002
+    def reason(self, candidate: T) -> str:
         """Human-readable explanation when is_satisfied_by() returns False."""
         return f"{self.__class__.__name__} not satisfied"
 
@@ -136,22 +136,26 @@ class AllowedTableSpec(Specification[PredicateExpression]):
 class NoRawSQLTokensSpec(Specification[PredicateExpression]):
     """Field names and values must not contain raw SQL keywords (injection guard)."""
 
+    @staticmethod
+    def _contains_sql_keyword(val: object) -> bool:
+        if isinstance(val, str):
+            return bool(_SQL_INJECTION_PATTERN.search(val))
+        if isinstance(val, (list, tuple, set)):
+            return any(
+                isinstance(v, str) and bool(_SQL_INJECTION_PATTERN.search(v))
+                for v in val
+            )
+        return False
+
     def is_satisfied_by(self, candidate: PredicateExpression) -> bool:
         for cond in candidate.conditions:
-            if _SQL_INJECTION_PATTERN.search(cond.field):
+            if self._contains_sql_keyword(cond.field) or self._contains_sql_keyword(cond.value):
                 return False
-            if isinstance(cond.value, str) and _SQL_INJECTION_PATTERN.search(
-                cond.value
-            ):
-                return False
-            if isinstance(cond.value, list):
-                for v in cond.value:
-                    if isinstance(v, str) and _SQL_INJECTION_PATTERN.search(v):
-                        return False
         return True
 
     def reason(self, candidate: PredicateExpression) -> str:
         return "Predicate contains SQL injection tokens in field or value"
+
 
 
 class NoBannedFieldsSpec(Specification[PredicateExpression]):
